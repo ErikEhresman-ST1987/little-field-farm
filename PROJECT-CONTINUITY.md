@@ -52,7 +52,7 @@
 
 ## Current direction and next approved action
 - Andy story is complete and merged. Next story content and implementation require approval.
-- If useful for other projects, **propose** the verified save-migration/story-deployment lesson for the Module Library; do not silently modify that library.
+- The verified save-migration/story-deployment lesson is centralized [here](https://github.com/ErikEhresman-ST1987/module-library/blob/main/lessons/story-addition-save-compatibility-and-branch-testing.md). Follow current library contribution rules.
 
 ## Maintenance and new-chat rule
-At meaningful checkpoints, update this concise record with verified state, significant decisions and reasons, protected behavior, fixes, known limits and the next approved action. This is not a development diary. At the start of a new development chat, read this file, Goal Box and Foundation, then inspect relevant code and the last verified checkpoint. Documentation records decisions but does not replace code inspection or authorize unapproved changes.
+At meaningful checkpoints, update this concise record with verified state, significant decisions and reasons, protected behavior, fixes, known limits and the next approved action. This is not a development diary. At the start of a new development chat, read [Module Library START-HERE](https://github.com/ErikEhresman-ST1987/module-library/blob/main/START-HERE.md), this file, Goal Box and Foundation, then inspect relevant code and the last verified checkpoint. Documentation records decisions but does not replace code inspection or authorize unapproved changes.
