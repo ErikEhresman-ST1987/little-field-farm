@@ -1,6 +1,8 @@
 import {ANIMALS,FACILITIES,RECIPES,GOODS,BREAKFAST,freshFacilities,jobPhase} from './production.mjs';
+import {WELCOME,EVENTS,total,contributed,status,makeEvent,freshBoard,migrateBoard,chooseOffer,reconcile,validEvent,validateBoard,eligible,currentEvent,eventStatus,eventsWon} from './events.mjs';
+export {EVENTS,total,contributed,currentEvent,eventStatus,eventsWon};
 export const KEY='little-field-farm-redesign';
-export const VERSION=2;
+export const VERSION=3;
 export const CROPS={
  wheat:{name:'Wheat',cost:1,price:4,seconds:30,yield:3,usage:'Flour, bread & animal feed'},
  strawberry:{name:'Strawberries',cost:2,price:7,seconds:45,yield:3,usage:'Smoothies & preserves'},
@@ -16,16 +18,10 @@ export const RESIDENTS={
  keiko:{name:"Miss Keiko O'Brien",role:'Schoolteacher',line:'My students are curious about dragon fruit. I wonder what other unusual things we could grow here!'},
  felix:{name:'Felix Underwood',role:'General store owner',line:'A little produce at the farm stand goes a long way. Save some for the festival if you like.'}
 };
-export const EVENT={id:'welcome-harvest',name:'Welcome Harvest',days:4,needs:{wheat:6,strawberry:4,pineapple:2},middle:6,midReward:18,fullReward:40};
+export const EVENT=WELCOME;
 export const ids=Object.keys(CROPS);
 export const ITEMS={...CROPS,...GOODS};
 export const itemIds=Object.keys(ITEMS);
-export const EVENTS={[EVENT.id]:EVENT,[BREAKFAST.id]:BREAKFAST};
-const eventKey=id=>id===EVENT.id?'event':id===BREAKFAST.id?'breakfast':null;
-export const eventRecord=(s,id=EVENT.id)=>s[eventKey(id)];
-export const total=(id=EVENT.id)=>Object.values(EVENTS[id].needs).reduce((a,b)=>a+b,0);
-export const contributed=(s,id=EVENT.id)=>Object.values(eventRecord(s,id)?.given||{}).reduce((a,b)=>a+b,0);
-const newEvent=(def,now)=>({id:def.id,start:now,end:now+def.days*86400000,given:Object.fromEntries(Object.keys(def.needs).map(id=>[id,0])),mid:false,complete:false});
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const record=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
 const int=(n,min=0,max=1e9)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -36,15 +32,9 @@ export function fresh(now=Date.now()){
  const inventory=Object.fromEntries(itemIds.map(id=>[id,0]));
  const planted=(id)=>({crop:id,plantedAt:Math.max(1,now-CROPS[id].seconds*1000)});
  return {version:VERSION,coins:35,inventory,beds:[planted('wheat'),planted('strawberry'),null,null,null,null],
- event:newEvent(EVENT,now),breakfast:null,animals:freshFacilities(ANIMALS),facilities:freshFacilities(FACILITIES),
+ board:freshBoard(),animals:freshFacilities(ANIMALS),facilities:freshFacilities(FACILITIES),
  visits:[],harvested:0,sold:0};
 }
-function validEvent(e,def){
- const sum=()=>Object.values(e.given).reduce((a,b)=>a+b,0);
- return record(e)&&e.id===def.id&&stamp(e.start)&&stamp(e.end)&&e.end-e.start===def.days*86400000&&
- counts(Object.keys(def.needs),e.given,id=>def.needs[id])&&typeof e.mid==='boolean'&&typeof e.complete==='boolean'&&e.mid===(sum()>=def.middle)&&e.complete===(sum()===total(def.id));
-}
-const projectedEvent=e=>({id:e.id,start:e.start,end:e.end,given:{...e.given},mid:e.mid,complete:e.complete});
 function validStations(o,defs,animal){
  return record(o)&&Object.keys(o).length===Object.keys(defs).length&&Object.entries(defs).every(([id,d])=>{
   const a=o[id];if(!record(a)||!int(a.level,d.cost===0?1:0,2))return false;
@@ -61,27 +51,36 @@ const projectStations=o=>Object.fromEntries(Object.entries(o).map(([id,a])=>[id,
 function commonValid(s,inventoryIds){
  return record(s)&&int(s.coins)&&int(s.harvested)&&int(s.sold)&&counts(inventoryIds,s.inventory)&&Array.isArray(s.beds)&&s.beds.length===6&&
  s.beds.every(b=>b===null||(record(b)&&own(CROPS,b.crop)&&stamp(b.plantedAt)))&&
- Array.isArray(s.visits)&&s.visits.every(id=>own(RESIDENTS,id))&&new Set(s.visits).size===s.visits.length&&validEvent(s.event,EVENT);
+ Array.isArray(s.visits)&&s.visits.every(id=>own(RESIDENTS,id))&&new Set(s.visits).size===s.visits.length;
+}
+function validFarm(s){
+ return commonValid(s,itemIds)&&validStations(s.animals,ANIMALS,true)&&validStations(s.facilities,FACILITIES,false);
 }
 export function validate(s){
- if(!record(s)||s.version!==VERSION||!commonValid(s,itemIds)||!(s.breakfast===null||validEvent(s.breakfast,BREAKFAST))||
- !validStations(s.animals,ANIMALS,true)||!validStations(s.facilities,FACILITIES,false))throw new Error('This is not a valid Little Field Farm redesign save.');
+ if(!record(s)||s.version!==VERSION||!validFarm(s))throw new Error('This is not a valid Little Field Farm redesign save.');
+ const board=validateBoard(s.board);
+ if(board.offer&&board.offer.id!==EVENT.id&&!eligible(s,EVENTS[board.offer.id]))throw new Error('Ineligible event opportunity.');
  return {version:VERSION,coins:s.coins,inventory:Object.fromEntries(itemIds.map(id=>[id,s.inventory[id]])),beds:s.beds.map(b=>b?{crop:b.crop,plantedAt:b.plantedAt}:null),
- event:projectedEvent(s.event),breakfast:s.breakfast?projectedEvent(s.breakfast):null,animals:projectStations(s.animals),facilities:projectStations(s.facilities),visits:[...s.visits],harvested:s.harvested,sold:s.sold};
+ board,animals:projectStations(s.animals),facilities:projectStations(s.facilities),visits:[...s.visits],harvested:s.harvested,sold:s.sold};
 }
-// Only the redesign's own v1 save is migrated; never read legacy game keys.
-// Validate the old schema before adding defaults; no re-awarding old rewards.
+// Only redesign saves migrate. Validate historical shapes before projecting event records.
 export function migrate(s){
- if(s?.version!==1)return validate(s);
- if(!commonValid(s,ids))throw new Error('Invalid version 1 redesign save.');
- return validate({...s,version:VERSION,inventory:{...Object.fromEntries(Object.keys(GOODS).map(id=>[id,0])),...s.inventory},breakfast:null,animals:freshFacilities(ANIMALS),facilities:freshFacilities(FACILITIES)});
+ if(s?.version===1){
+  if(!commonValid(s,ids)||!validEvent(s.event,EVENT))throw new Error('Invalid version 1 redesign save.');
+  s={...s,version:2,inventory:{...Object.fromEntries(Object.keys(GOODS).map(id=>[id,0])),...s.inventory},breakfast:null,animals:freshFacilities(ANIMALS),facilities:freshFacilities(FACILITIES)};
+ }
+ if(s?.version===2){
+  if(!validFarm(s)||!validEvent(s.event,EVENT)||!(s.breakfast===null||validEvent(s.breakfast,BREAKFAST)))throw new Error('Invalid version 2 redesign save.');
+  const {event,breakfast,...farm}=s;
+  return validate({...farm,version:VERSION,board:migrateBoard([event,breakfast])});
+ }
+ return validate(s);
 }
 export function phase(b,now=Date.now()){
  if(!b)return {stage:0,left:0};
  const duration=CROPS[b.crop].seconds*1000, age=Math.max(0,now-b.plantedAt);
  return {stage:age>=duration?3:age>=duration/2?2:1,left:Math.max(0,Math.ceil((duration-age)/1000))};
 }
-export const eventStatus=(s,now=Date.now(),id=EVENT.id)=>{const e=eventRecord(s,id);return !e?'available':e.complete?'complete':now>=e.end?'ended':'open';};
 export function transition(before,action,now=Date.now()){
  const s=validate(before),{type,id,index}=action;
  const reject=message=>({ok:false,message,state:before});
@@ -103,19 +102,28 @@ export function transition(before,action,now=Date.now()){
   if(!own(ITEMS,id)||!int(action.quantity,1)||s.inventory[id]<action.quantity)return reject('Not enough goods in the barn.');
   const q=action.quantity,c=ITEMS[id];
   if(type==='sell'){s.inventory[id]-=q;s.coins+=q*c.price;s.sold+=q;return success('Sold '+q+' '+c.name.toLowerCase()+' for '+q*c.price+' coins.');}
-  const eventId=action.eventId??EVENT.id;
-  if(!own(EVENTS,eventId))return reject('Unknown event.');
-  const def=EVENTS[eventId],e=eventRecord(s,eventId);
-  if(eventStatus(s,now,eventId)!=='open'||!own(def.needs,id)||q>def.needs[id]-e.given[id])return reject('That contribution is no longer needed.');
+  const e=s.board.active.find(e=>e.serial===action.eventSerial);
+  if(!e)return reject('This event is no longer featured.');
+  const def=EVENTS[e.id];
+  if(status(e,now)!=='open'||!own(def.needs,id)||q>def.needs[id]-e.given[id])return reject('That contribution is no longer needed.');
   s.inventory[id]-=q;e.given[id]+=q;
   let reward=q*c.price,extra='';
-  if(!e.mid&&contributed(s,eventId)>=def.middle){e.mid=true;reward+=def.midReward;extra=' Halfway bonus earned!';}
-  if(!e.complete&&contributed(s,eventId)===total(eventId)){e.complete=true;reward+=def.fullReward;extra+=' '+def.name+' completed!';}
+  if(!e.mid&&contributed(e)>=def.middle){e.mid=true;reward+=def.midReward;extra=' Halfway bonus earned!';}
+  if(!e.complete&&contributed(e)===total(e.id)){e.complete=true;reward+=def.fullReward;extra+=' '+def.name+' completed!';}
   s.coins+=reward;return success('Contributed '+q+' '+c.name.toLowerCase()+' · +'+reward+' coins.'+extra);
  }
- if(type==='start-breakfast'){
-  if(s.breakfast)return reject('The breakfast has already been announced.');
-  s.breakfast=newEvent(BREAKFAST,now);return success('Community Breakfast preparations started!');
+ if(type==='advance-events'){
+  return reconcile(s,now)?success(''):{ok:true,message:'',state:before};
+ }
+ if(type==='start-event'||type==='pass-event'){
+  const offer=s.board.offer;
+  if(s.board.active.length||!offer||offer.serial!==action.eventSerial)return reject('This opportunity is no longer available.');
+  if(type==='start-event'){
+   if(offer.id!==EVENT.id&&!eligible(s,EVENTS[offer.id]))return reject('Your farm cannot yet supply this event.');
+   s.board.active.push(makeEvent(offer,now));s.board.offer=null;
+   return success(EVENTS[offer.id].name+' preparations started!');
+  }
+  s.board.offer=null;chooseOffer(s);return success('A different opportunity is available.');
  }
  if(type==='buy-animal'||type==='upgrade-animal'||type==='buy-facility'||type==='upgrade-facility'){
   const animal=type.endsWith('animal'),upgrade=type.startsWith('upgrade'),defs=animal?ANIMALS:FACILITIES,stations=animal?s.animals:s.facilities;

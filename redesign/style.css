@@ -44,6 +44,7 @@ footer{max-width:1320px;margin:0 auto;padding:4px 2px 0;font-size:11px}
 body[data-suspended=true] .animal-bob{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.animal-bob{animation:none!important}}
 .inventory-heading{margin:12px 0 3px;font-weight:700;color:var(--muted);font-size:13px}
-.event-choices{display:flex;gap:8px;margin:6px 0 12px;flex-wrap:wrap}
-.event-choices button[aria-pressed=true]{background:#dce8cf;border-color:#5f8054}
+.event-history{border-top:1px solid var(--line);margin-top:16px;padding-top:8px}.event-history summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:650;color:#426b43}.history-row{padding:8px 0;border-top:1px solid #ebe6d6}.history-row strong{font-size:14px}
 .recipe-list .rowline{grid-template-columns:auto minmax(0,1fr) auto}
+
+.legacy-events button[aria-pressed=true]{background:#dce8cf;border-color:#5f8054}

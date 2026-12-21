@@ -1,11 +1,12 @@
-import {KEY,CROPS,ITEMS,itemIds,EVENTS,eventRecord,RESIDENTS,EVENT,ids,openStore,transition,phase,eventStatus,contributed,total,backup,restore,fresh} from './model.mjs';
+import {KEY,CROPS,ITEMS,itemIds,EVENTS,currentEvent,RESIDENTS,eventsWon,ids,openStore,transition,phase,eventStatus,contributed,total,backup,restore,fresh} from './model.mjs';
 import {landscape,SCENES,plotArt,itemArt,portrait} from './art.mjs';
 import {ZONES,canTravel,zoneLandscape} from './zones.mjs';
-import {ANIMALS,FACILITIES,RECIPES,BREAKFAST,jobPhase} from './production.mjs';
+import {ANIMALS,FACILITIES,RECIPES,jobPhase} from './production.mjs';
+import {LEVELS} from './events.mjs';
 const $=id=>document.getElementById(id);
 const byArea={crops:'Kitchen garden',stand:'Farm stand',barn:'Storage barn',arrival:'Arrival & neighbors',event:'Event board',house:'Farmhouse',...Object.fromEntries(Object.entries({...ANIMALS,...FACILITIES}).map(([id,d])=>[id,d.name]))};
 let store,state,area=null,selected=0,person='juliette',lastEvent='',timer=null;
-let layout=null,returnTarget=null,zone='home',sceneSignature='',eventChoice=EVENT.id;
+let layout=null,returnTarget=null,zone='home',sceneSignature='',legacyChoice=null;
 const zoneNames={home:'Home Farm',pasture:'Livestock farm',workshops:'Production yard'};
 const portraitQuery=matchMedia('(orientation: portrait)');
 const dialog=$('context');
@@ -16,7 +17,7 @@ const tell=(message,error=false)=>{
  text(active,message);text(other,'');$(active).classList.toggle('error',error);
 };
 const when=seconds=>seconds>=60?Math.floor(seconds/60)+'m '+seconds%60+'s':seconds+'s';
-const eventTime=()=>{const hours=Math.ceil(Math.max(0,eventRecord(state,eventChoice).end-time())/3600000);return hours>24?Math.floor(hours/24)+'d '+hours%24+'h':hours+'h';};
+const eventTime=()=>{const hours=Math.ceil(Math.max(0,currentEvent(state,legacyChoice).end-time())/3600000);return hours>24?Math.floor(hours/24)+'d '+hours%24+'h':hours+'h';};
 const button=(label,action,attrs='',cls='primary',disabled=false)=>`<button class="${cls}" data-action="${action}" ${attrs}${disabled?' disabled':''}>${label}</button>`;
 function save(next){
  try{state=store.save(next);text('save-status','Saved on this device');$('save-status').classList.remove('error');return true;}
@@ -34,7 +35,7 @@ function act(action){
 }
 function areaTo(next,trigger){
  if(!state||!byArea[next])return;
- area=next;if(area==='event')eventChoice=eventStatus(state,time())==='open'?EVENT.id:BREAKFAST.id;returnTarget=trigger?.dataset.area?{area:trigger.dataset.area}:{bed:selected};
+ if(next==='event'){syncEvents();legacyChoice=null;}area=next;returnTarget=trigger?.dataset.area?{area:trigger.dataset.area}:{bed:selected};
  tell('');renderPanel();updatePlots();
  if(!dialog.open){
   dialog.showModal();
@@ -47,10 +48,16 @@ function focusFarm(){
  const target=returnTarget.area?document.querySelector('.hotspot[data-area="'+returnTarget.area+'"]'):document.querySelector('.plot[data-index="'+returnTarget.bed+'"]');
  target?.focus({preventScroll:true});returnTarget=null;
 }
+function syncEvents(){
+ if(!state)return;
+ const result=transition(state,{type:'advance-events'},time());
+ if(result.ok&&result.state!==state)save(result.state);
+}
 function closePanel(){
+ if(area==='event'&&state)syncEvents();
  area=null;
  if(dialog.open)dialog.close();
- text('panel-feedback','');updatePlots();focusFarm();
+ text('panel-feedback','');updatePlots();updateMap();focusFarm();
 }
 dialog.addEventListener('cancel',event=>{event.preventDefault();closePanel();});
 dialog.addEventListener('click',event=>{if(event.target===dialog)closePanel();});
@@ -84,7 +91,7 @@ function updateMap(){
   let label='';
   if(a){const p=jobPhase(a.job,time());label=!a.level?'Unlock':p.stage==='ready'?'Collect':p.stage==='working'?when(p.left):id in ANIMALS?'Feed':'Make goods';
    el.dataset.ready=String(p.stage==='ready');el.dataset.locked=String(!a.level);}
-  else if(id==='event'&&!state.breakfast)label='New event';
+  else if(id==='event'&&eventStatus(state,time())!=='open')label='New event';
   status.textContent=label;status.hidden=!label;
   const title=byArea[id]||el.querySelector('.hot-name').textContent;el.setAttribute('aria-label',title+(label?', '+label:''));
  });
@@ -123,19 +130,37 @@ function stockRows(selling){
 function standPanel(){return '<p>Sell produce and finished goods, or save them for recipes and events.</p>'+stockRows(true);}
 function barnPanel(){const count=Object.values(state.inventory).reduce((a,b)=>a+b,0);return `<p>${count} items stored. All farm areas share this inventory.</p>`+stockRows(false);}
 function arrivalPanel(){
+ const e=currentEvent(state),def=e&&EVENTS[e.id],active=eventStatus(state,time());
+ const line=def?.host===person&&['available','open'].includes(active)?def.line:person==='juliette'?'I’m always happy to see fresh ingredients from the farm. Check the event board for our next gathering.':RESIDENTS[person].line;
  return `<p>Stop by and say hello.</p><div class="neighbor-grid">${Object.entries(RESIDENTS).filter(([id])=>id!=='gramps').map(([id,n])=>`<button class="resident" data-action="visit" data-id="${id}" aria-pressed="${person===id}">${portrait(id)}<span><strong>${n.name}</strong><span class="sub">${n.role}${state.visits.includes(id)?' · Met':''}</span></span></button>`).join('')}</div>
- <div class="dialogue">${portrait(person)}<div><strong>${RESIDENTS[person].name}</strong><p>${RESIDENTS[person].line}</p></div></div>`;
+ <div class="dialogue">${portrait(person)}<div><strong>${RESIDENTS[person].name}</strong><p>${line}</p></div></div>`;
+}
+function eventHistory(){
+ const b=state.board;
+ if(!b.history.length)return '';
+ return `<details class="event-history"><summary>Event history · ${eventsWon(state)} ribbons</summary>
+ <p class="sub">${b.completed} completed · ${b.expired} ended · last ${b.history.length} shown</p>
+ ${b.history.map(e=>`<div class="history-row"><strong>${EVENTS[e.id].name}</strong><span class="sub">${e.complete?'Ribbon earned':'Ended · no penalty'} · ${contributed(e)}/${total(e.id)} contributed</span></div>`).join('')}</details>`;
 }
 function eventsPanel(){
- const def=EVENTS[eventChoice],status=eventStatus(state,time(),eventChoice),n=contributed(state,eventChoice),t=total(eventChoice),e=eventRecord(state,eventChoice);
- const breakfast=eventChoice===BREAKFAST.id;
- const choices='<div class="event-choices">'+Object.values(EVENTS).map(d=>`<button class="outline" data-action="choose-event" data-id="${d.id}" aria-pressed="${d.id===eventChoice}">${d.name}</button>`).join('')+'</div>';
- const line=status==='complete'?(breakfast?'What a lovely breakfast! Thank you for feeding our neighbors.':'What a lovely harvest table! Thank you for making our welcome celebration special.'):status==='ended'?'Thank you for making time for the farm. There will be other reasons to celebrate.':breakfast?'We’re preparing a community breakfast. Could you bring eggs, farm bread and two kinds of smoothies?':'Let’s share a little of your harvest at our welcome celebration.';
- const intro=choices+`<div class="dialogue">${portrait('juliette')}<div><strong>Juliette Childers</strong><p>${line}</p></div></div>`;
- if(status==='available')return intro+`<div class="status-strip"><div><strong>${def.name}</strong><span class="sub">Four-day preparation window · optional</span></div></div><p>Grow crops, feed animals and prepare goods in the workshops. Start when you’re ready.</p>${button('Start preparation','start-breakfast')}`;
- return intro+`<div class="status-strip"><div><strong>${def.name}</strong><span class="sub" id="event-time">${status==='open'?eventTime()+' left':status==='complete'?'Completed · ribbon earned':'Event ended · no penalty'}</span></div><strong>${n}/${t} contributed</strong></div><div class="progress" role="progressbar" aria-label="Event contributions" aria-valuenow="${n}" aria-valuemin="0" aria-valuemax="${t}"><span style="width:${n/t*100}%"></span></div>
- <p>Each contribution pays the farm stand price. Halfway bonus: ${def.midReward} coins${e.mid?' · earned':''}. Completion bonus: ${def.fullReward} coins${e.complete?' · earned':''}.</p>`+
- Object.entries(def.needs).map(([id,need])=>{const given=e.given[id],remain=need-given,q=Math.min(remain,state.inventory[id]),disabled=status!=='open'||q===0;return `<div class="rowline">${itemArt(id)}<div><strong>${ITEMS[id].name}</strong><span class="sub">${given}/${need} delivered · ${state.inventory[id]} in barn</span></div><div class="actions">${remain===0?'<span class="sub">Delivered ✓</span>':button('Give 1','give',`data-id="${id}" data-q="1"`,'outline',disabled)+(q>1?button('Give '+q,'give',`data-id="${id}" data-q="${q}"`,'primary',disabled):'')}</div></div>`;}).join('');
+ const e=currentEvent(state,legacyChoice),status=eventStatus(state,time(),legacyChoice);
+ if(!e)return '<p>A new opportunity is being prepared. Reopen the board to check again.</p>'+eventHistory();
+ const def=EVENTS[e.id],n=state.board.active.length?contributed(e):0,t=total(e.id);
+ const line=status==='complete'?'Thank you for making our community gathering special! Your ribbon and rewards are earned.':
+ status==='ended'?'Thank you for what you shared. There will be other reasons to celebrate.':def.line;
+ const legacyTabs=state.board.active.length===2?`<div class="button-row legacy-events">${state.board.active.map(a=>`<button class="outline" data-action="choose-legacy-event" data-event="${a.serial}" aria-pressed="${a.serial===e.serial}">${EVENTS[a.id].name}</button>`).join('')}</div><p class="sub">Both existing preparations are preserved; future events appear one at a time.</p>`:'';
+ const intro=legacyTabs+`<div class="dialogue">${portrait(def.host)}<div><strong>${RESIDENTS[def.host].name}</strong><p>${line}</p></div></div>`;
+ const attrs=`data-event="${e.serial}"`;
+ const title=`<div class="status-strip"><div><strong>${def.name}</strong><span class="sub">${LEVELS[def.tier]} · ${status==='available'?def.days+'-day preparation · optional':status==='open'?'<span id="event-time">'+eventTime()+' left</span>':status==='complete'?'Completed · ribbon earned':'Event ended · no penalty'}</span></div>${status==='available'?'':`<strong>${n}/${t} contributed</strong>`}</div>`;
+ const rewards=`<p>Each contribution pays the farm stand price. Halfway bonus: ${def.midReward} coins${e.mid?' · earned':''}. Completion bonus: ${def.fullReward} coins${e.complete?' · earned':''}.</p>`;
+ if(status==='complete'||status==='ended')return intro+title+rewards+'<p>Close the board to archive this event and reveal the next opportunity.</p>'+eventHistory();
+ const progress=status==='open'?`<div class="progress" role="progressbar" aria-label="Event contributions" aria-valuenow="${n}" aria-valuemin="0" aria-valuemax="${t}"><span style="width:${n/t*100}%"></span></div>`:'';
+ const rows=Object.entries(def.needs).map(([id,need])=>{
+  const given=e.given?.[id]||0,remain=need-given,q=Math.min(remain,state.inventory[id]);
+  return `<div class="rowline">${itemArt(id)}<div><strong>${ITEMS[id].name}</strong><span class="sub">${status==='available'?need+' requested':given+'/'+need+' delivered'} · ${state.inventory[id]} in barn</span></div>${status==='available'?'':`<div class="actions">${remain===0?'<span class="sub">Delivered ✓</span>':button('Give 1','give',`data-id="${id}" data-q="1" ${attrs}`,'outline',q===0)+(q>1?button('Give '+q,'give',`data-id="${id}" data-q="${q}" ${attrs}`,'primary'): '')}</div>`}</div>`;
+ }).join('');
+ const controls=status==='available'?'<p>Start when you’re ready. The timer begins only when you accept.</p><div class="button-row">'+button('Start preparation','start-event',attrs)+button('Pass for now','pass-event',attrs,'outline')+'</div>':'';
+ return intro+title+progress+rewards+rows+controls+eventHistory();
 }
 function animalPanel(){
  const d=ANIMALS[area],a=state.animals[area],p=jobPhase(a.job,time()),q=d.yield+Math.max(0,a.level-1);
@@ -153,7 +178,7 @@ function facilityPanel(){
  return active+'<div class="recipe-list">'+list+'</div>'+(a.level===1?button('Improve equipment · '+f.upgrade+' coins','upgrade-facility',`data-id="${area}"`,'outline',!!a.job||state.coins<f.upgrade)+'<p>25% shorter production times.</p>':'<p>Improved equipment · faster recipes.</p>');
 }
 function housePanel(){
- return `<div class="dialogue">${portrait('gramps')}<div><strong>Gramps</strong><p>${RESIDENTS.gramps.line}</p></div></div><div class="house-summary"><div class="stat"><span class="sub">Harvested</span><strong>${state.harvested}</strong></div><div class="stat"><span class="sub">Sold</span><strong>${state.sold}</strong></div><div class="stat"><span class="sub">Events won</span><strong>${Number(state.event.complete)+Number(!!state.breakfast?.complete)}</strong></div></div>
+ return `<div class="dialogue">${portrait('gramps')}<div><strong>Gramps</strong><p>${RESIDENTS.gramps.line}</p></div></div><div class="house-summary"><div class="stat"><span class="sub">Harvested</span><strong>${state.harvested}</strong></div><div class="stat"><span class="sub">Sold</span><strong>${state.sold}</strong></div><div class="stat"><span class="sub">Events won</span><strong>${eventsWon(state)}</strong></div></div>
  <p>Your farm is saved automatically on this device. Keep a JSON backup if you want to move it or recover your progress.</p><div class="button-row">${button('Save backup','export')}${button('Restore backup','import','','outline')}${button('Check for updates','update','','outline')}</div>`;
 }
 const panels={crops:cropPanel,stand:standPanel,barn:barnPanel,arrival:arrivalPanel,event:eventsPanel,house:housePanel,...Object.fromEntries(Object.keys(ANIMALS).map(id=>[id,animalPanel])),...Object.fromEntries(Object.keys(FACILITIES).map(id=>[id,facilityPanel]))};
@@ -162,7 +187,7 @@ function renderPanel(){
  text('panel-title',area==='crops'?'Bed '+(selected+1):byArea[area]);
  text('panel-meta',area==='event'?'Optional community events':'');
  $('panel-body').innerHTML=panels[area]();
- lastEvent=area==='event'?eventStatus(state,time(),eventChoice):'';
+ lastEvent=area==='event'?eventStatus(state,time(),legacyChoice):'';
 }
 function render(){text('coins',state.coins);initScene();updatePlots();updateMap();if(dialog.open)renderPanel();}
 function tick(){
@@ -173,7 +198,7 @@ function tick(){
   if(b&&h){h.disabled=p.stage!==3;text('selected-time',p.stage===3?'Ready to harvest':when(p.left)+' until harvest');}
  }
  if(dialog.open&&area==='event'){
-  const status=eventStatus(state,time(),eventChoice);
+  const status=eventStatus(state,time(),legacyChoice);
   if(status!==lastEvent)renderPanel();
   else if(status==='open')text('event-time',eventTime()+' left');
  }
@@ -186,7 +211,7 @@ function recover(message){
 }
 function go(){
  $('recovery').hidden=true;$('farm').hidden=false;
- text('save-status','Saved on this device');$('save-status').classList.remove('error');render();startClock();
+ text('save-status','Saved on this device');$('save-status').classList.remove('error');syncEvents();render();startClock();
 }
 function startClock(){clearInterval(timer);if(!document.hidden&&state)timer=setInterval(tick,1000);}
 function exportFile(){
@@ -216,9 +241,10 @@ document.addEventListener('click',e=>{
  if(action==='bed'){const i=Number(index);if(Number.isInteger(i)&&i>=0&&i<6){if(b.classList.contains('plot')&&phase(state.beds[i],time()).stage===3){selected=i;act({type:'harvest',index:i});}else pick(i,b);}return;}
  if(action==='visit'){person=id;act({type:'visit',id});return;}
  if(action==='plant'||action==='harvest'){act({type:action,id,index:selected});return;}
- if(action==='choose-event'){if(EVENTS[id]){eventChoice=id;tell('');renderPanel();}return;}
- if(action==='sell'||action==='give'){act({type:action,id,quantity:Number(q),eventId:eventChoice});return;}
- if(['start-breakfast','buy-animal','upgrade-animal','buy-facility','upgrade-facility','feed','collect-animal','produce','collect-product'].includes(action)){act({type:action,id,recipe:b.dataset.recipe});return;}
+ if(action==='sell'||action==='give'){act({type:action,id,quantity:Number(q),eventSerial:Number(b.dataset.event)});return;}
+ if(action==='choose-legacy-event'){const serial=Number(b.dataset.event);if(state.board.active.length===2&&state.board.active.some(x=>x.serial===serial)){legacyChoice=serial;tell('');renderPanel();}return;}
+ if(action==='start-event'||action==='pass-event'){act({type:action,eventSerial:Number(b.dataset.event)});return;}
+ if(['buy-animal','upgrade-animal','buy-facility','upgrade-facility','feed','collect-animal','produce','collect-product'].includes(action)){act({type:action,id,recipe:b.dataset.recipe});return;}
  if(action==='export'){exportFile();return;}
  if(action==='update'){checkUpdate();return;}
 });

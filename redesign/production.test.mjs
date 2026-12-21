@@ -1,21 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fresh,validate,migrate,transition,KEY,openStore,backup,restore,CROPS,EVENT,eventStatus,contributed,ITEMS} from './model.mjs';
+import {fresh,validate,migrate,transition,KEY,openStore,backup,restore,CROPS,EVENT,eventStatus,contributed,ITEMS,currentEvent} from './model.mjs';
 import {ANIMALS,FACILITIES,RECIPES,BREAKFAST,jobPhase} from './production.mjs';
 const T=1800000000000;
 const act=(s,a,t=T)=>{const r=transition(s,a,t);assert.ok(r.ok,r.message);return r.state;};
 const deny=(s,a,t=T)=>{const before=JSON.stringify(s),r=transition(s,a,t);assert.equal(r.ok,false,r.message);assert.equal(JSON.stringify(s),before);assert.equal(r.state,s);};
 function oldSave(){
- const s=fresh(T);delete s.animals;delete s.facilities;delete s.breakfast;s.version=1;
+ const s=fresh(T);delete s.animals;delete s.facilities;delete s.board;s.version=1;s.event={id:EVENT.id,start:T,end:T+EVENT.days*86400000,given:{...EVENT.needs},mid:true,complete:true};
  s.inventory=Object.fromEntries(Object.keys(CROPS).map(id=>[id,3]));s.coins=260;s.harvested=30;s.sold=8;s.visits=['juliette'];
  s.event.given={...EVENT.needs};s.event.complete=s.event.mid=true;
  return s;
 }
 test('real v1 shape migrates without reward, inventory, event or bed loss; backups compatible',()=>{
- const old=oldSave(),next=migrate(old);assert.equal(next.version,2);
- for(const k of ['coins','beds','event','visits','harvested','sold'])assert.deepEqual(next[k],old[k]);
+ const old=oldSave(),next=migrate(old);assert.equal(next.version,3);
+ for(const k of ['coins','beds','visits','harvested','sold'])assert.deepEqual(next[k],old[k]);
  for(const k of Object.keys(CROPS))assert.equal(next.inventory[k],old.inventory[k]);
- assert.equal(next.inventory.eggs,0);assert.equal(next.breakfast,null);assert.equal(next.animals.chicken.level,1);assert.equal(next.animals.cow.level,0);
+ assert.equal(next.inventory.eggs,0);assert.deepEqual(next.board.active[0],{...old.event,serial:1});assert.equal(next.board.offer,null);assert.equal(next.animals.chicken.level,1);assert.equal(next.animals.cow.level,0);
  assert.deepEqual(restore({app:'little-field-farm-redesign',format:1,data:old}),next);
  let raw=JSON.stringify(old),writes=0;const store={getItem:()=>raw,setItem:(k,v)=>{assert.equal(k,KEY);raw=v;writes++;}};
  assert.deepEqual(openStore(store,T).state,next);assert.equal(writes,1);assert.deepEqual(openStore(store,T).state,next);assert.equal(writes,1);
@@ -44,20 +44,22 @@ test('workshops validate ingredients, recipes, unlock, timestamp, upgrade and co
 test('complete breakfast by growing, feeding, milling and making goods; one-time rewards and preserved welcome',()=>{
  let s=migrate(oldSave()),now=T;
  const a=(type,id,extra={})=>{s=act(s,{type,id,...extra},now)};
- a('start-breakfast');deny(s,{type:'start-breakfast'});
- a('buy-animal','cow');a('buy-facility','creamery');
+ a('buy-animal','cow');a('buy-facility','creamery');a('advance-events');
+ for(let i=0;currentEvent(s).id!==BREAKFAST.id&&i<60;i++)a('pass-event',undefined,{eventSerial:currentEvent(s).serial});
+ assert.equal(currentEvent(s).id,BREAKFAST.id);const serial=currentEvent(s).serial;
+ a('start-event',undefined,{eventSerial:serial});deny(s,{type:'start-event',eventSerial:serial});
  a('harvest',undefined,{index:0});a('harvest',undefined,{index:1});a('plant','dragonfruit',{index:2});a('feed','chicken');a('feed','cow');a('produce','bakery',{recipe:'bread'});
  now+=90000;a('harvest',undefined,{index:2});a('collect-animal','chicken');a('collect-animal','cow');a('collect-product','bakery');
  a('produce','creamery',{recipe:'strawberry-smoothie'});a('plant','wheat',{index:0});now+=45000;a('harvest',undefined,{index:0});a('collect-product','creamery');a('produce','creamery',{recipe:'dragonfruit-smoothie'});a('produce','bakery',{recipe:'bread'});
  now+=60000;a('collect-product','creamery');a('collect-product','bakery');
- const coins=s.coins;for(const [id,quantity] of Object.entries(BREAKFAST.needs))a('give',id,{eventId:BREAKFAST.id,quantity});
- assert.equal(eventStatus(s,now,BREAKFAST.id),'complete');assert.equal(contributed(s,BREAKFAST.id),6);
+ const coins=s.coins;for(const [id,quantity] of Object.entries(BREAKFAST.needs))a('give',id,{eventSerial:serial,quantity});
+ assert.equal(eventStatus(s,now),'complete');assert.equal(contributed(currentEvent(s)),6);
  const payout=Object.entries(BREAKFAST.needs).reduce((n,[id,q])=>n+ITEMS[id].price*q,0)+BREAKFAST.midReward+BREAKFAST.fullReward;
- assert.equal(s.coins,coins+payout);assert.deepEqual(s.event,oldSave().event);deny(s,{type:'give',id:'eggs',eventId:BREAKFAST.id,quantity:1},now);
+ assert.equal(s.coins,coins+payout);const {serial:oldSerial,result,...archived}=s.board.history.find(e=>e.id===EVENT.id);assert.deepEqual(archived,oldSave().event);deny(s,{type:'give',id:'eggs',eventSerial:serial,quantity:1},now);
  assert.deepEqual(restore(backup(s,now)),s);
 });
 test('breakfast expiration optional; textile chain and all recipes have positive value',()=>{
- let s=migrate(oldSave());s=act(s,{type:'start-breakfast'});assert.equal(eventStatus(s,T+4*86400000,BREAKFAST.id),'ended');deny(s,{type:'give',id:'eggs',eventId:BREAKFAST.id,quantity:1},T+4*86400000);
+ let s=migrate(oldSave());s=act(s,{type:'advance-events'});let serial=currentEvent(s).serial;s=act(s,{type:'start-event',eventSerial:serial});const end=currentEvent(s).end;assert.equal(eventStatus(s,end),'ended');deny(s,{type:'give',id:'eggs',eventSerial:serial,quantity:1},end);
  s=act(s,{type:'buy-animal',id:'sheep'});s=act(s,{type:'buy-facility',id:'textile'});s=act(s,{type:'feed',id:'sheep'});s=act(s,{type:'collect-animal',id:'sheep'},T+90000);s=act(s,{type:'produce',id:'textile',recipe:'yarn'},T+90000);s=act(s,{type:'collect-product',id:'textile'},T+135000);assert.equal(s.inventory.yarn,1);
  for(const r of Object.values(RECIPES))assert.ok(r.price>Object.entries(r.needs).reduce((n,[id,q])=>n+ITEMS[id].price*q,0),r.name);
 });
