@@ -1,7 +1,7 @@
 // Project-scoped immutable release shell. Keep the previous worker in control until
 // a complete new shell is cached and the player chooses update (or closes the app).
-const CACHE='little-field-farm-redesign-shell-r02a-2';
-const SHELL=['./','./index.html','./style.css','./model.mjs','./production.mjs','./zones.mjs','./art.mjs','./app.mjs','./manifest.webmanifest','./icon.svg','./icon.png'];
+const CACHE='little-field-farm-redesign-shell-r02b-1';
+const SHELL=['./','./index.html','./style.css','./model.mjs','./production.mjs','./zones.mjs','./art.mjs','./portraits.mjs','./app.mjs','./manifest.webmanifest','./icon.svg','./icon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL.map(url=>new Request(url,{cache:"reload"}))))));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('little-field-farm-redesign-shell-')&&k!==CACHE)await caches.delete(k);await self.clients.claim();})()));
 self.addEventListener('message',e=>{if(e.data?.type==='ACTIVATE')self.skipWaiting();});
