@@ -1,0 +1,35 @@
+// Content definitions for the livestock and production expansion. All quantities
+// and actions are validated by model.mjs; scene navigation is presentation only.
+export const ANIMALS={
+ chicken:{name:'Chickens',feed:'chard',goods:'eggs',seconds:60,yield:2,cost:0,upgrade:45},
+ cow:{name:'Cows',feed:'wheat',goods:'milk',seconds:90,yield:2,cost:60,upgrade:65},
+ sheep:{name:'Sheep',feed:'wheat',goods:'wool',seconds:90,yield:2,cost:45,upgrade:55}
+};
+export const FACILITIES={
+ bakery:{name:'Farm bakery',cost:0,upgrade:60},
+ creamery:{name:'Creamery & smoothies',cost:50,upgrade:65},
+ textile:{name:'Textile workshop',cost:40,upgrade:50}
+};
+export const RECIPES={
+ bread:{name:'Farm bread',facility:'bakery',needs:{wheat:3},seconds:60,price:23,usage:'Breakfasts & market'},
+ pie:{name:'Strawberry pie',facility:'bakery',needs:{wheat:2,strawberry:3,eggs:1,milk:1},seconds:120,price:55,usage:'Special orders & market'},
+ cheese:{name:'Farmhouse cheese',facility:'creamery',needs:{milk:2},seconds:60,price:28,usage:'Cooking & market'},
+ fritters:{name:'Squash fritters',facility:'bakery',needs:{squash:2,eggs:1,cheese:1},seconds:90,price:62,usage:'Cooking & market'},
+ 'strawberry-smoothie':{name:'Strawberry smoothie',facility:'creamery',needs:{strawberry:2,milk:1},seconds:45,price:32,usage:'Breakfasts & market'},
+ 'dragonfruit-smoothie':{name:'Dragon fruit smoothie',facility:'creamery',needs:{dragonfruit:1,milk:1},seconds:60,price:32,usage:'Specialty drinks & market'},
+ yarn:{name:'Wool yarn',facility:'textile',needs:{wool:2},seconds:45,price:28,usage:'Textile ingredients'},
+ scarf:{name:'Knitted scarf',facility:'textile',needs:{yarn:2},seconds:90,price:72,usage:'Gifts & market'}
+};
+export const GOODS={
+ eggs:{name:'Eggs',price:7,usage:'Bakery & breakfast'},
+ milk:{name:'Milk',price:9,usage:'Creamery, smoothies & bakery'},
+ wool:{name:'Wool',price:9,usage:'Textile workshop'},
+ ...Object.fromEntries(Object.entries(RECIPES).map(([id,r])=>[id,{name:r.name,price:r.price,usage:r.usage}]))
+};
+export const BREAKFAST={id:'community-breakfast',name:'Community Breakfast',days:4,needs:{eggs:2,bread:2,'strawberry-smoothie':1,'dragonfruit-smoothie':1},middle:3,midReward:30,fullReward:65};
+export const freshFacilities=defs=>Object.fromEntries(Object.entries(defs).map(([id,d])=>[id,{level:d.cost===0?1:0,job:null}]));
+export function jobPhase(job,now=Date.now()){
+ if(!job)return {stage:'idle',left:0};
+ const left=Math.max(0,Math.ceil((job.finish-now)/1000));
+ return {stage:left?'working':'ready',left};
+}

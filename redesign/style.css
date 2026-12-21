@@ -31,3 +31,19 @@ footer{max-width:1320px;margin:0 auto;padding:4px 2px 0;font-size:11px}
 @media(orientation:landscape) and (max-height:500px){.shell{padding-top:max(4px,env(safe-area-inset-top));padding-bottom:4px}.mast{margin-bottom:4px}.mast h1{font-size:22px}.eyebrow{display:none}.wallet{padding:3px 8px}.wallet .coin{width:22px;height:22px}.farm{width:min(100%,calc((100vh - 87px)*1.53846));width:min(100%,calc((100dvh - 87px)*1.53846))}.hotspot span{font-size:10px;padding:2px 5px}.plot .plot-label{font-size:10px}#feedback{font-size:12px;margin-top:4px}footer{padding-top:2px}}
 /* Prefer a small scroll to sub-44px targets on short landscape phones. */
 .farm[data-layout=wide]{min-width:min(100%,480px)}
+.farm[data-layout=portrait][data-zone=home]{aspect-ratio:600/980;width:min(100%,calc((100vh - 118px)*.612245));width:min(100%,calc((100dvh - 118px)*.612245));min-width:min(100%,300px)}
+.farm[data-zone=home][data-layout=portrait] .field-caption{bottom:.55%}
+.farm:not([data-zone=home]) .field-caption{display:none}
+.hotspot .map-status{display:block;font-size:.88em;font-weight:600;padding:0;border:none;background:none;box-shadow:none;white-space:normal;line-height:1.2}
+.hotspot[data-ready=true]>span{background:#f8db8c;color:#4d431e}
+.hotspot[data-locked=true]>span{background:#eee8da;color:#6c6451}
+.hotspot[data-route=true]>span{background:#f7e4b7;color:#5f4b2f}
+.hotspot .hot-name{display:block;line-height:1.2;padding:0;border:none;background:none;box-shadow:none}
+.animal-bob{transform-box:fill-box;transform-origin:bottom center;animation:animal-bob 5s ease-in-out infinite}
+@keyframes animal-bob{0%,80%,100%{transform:translateY(0)}86%{transform:translateY(-1.8px)}}
+body[data-suspended=true] .animal-bob{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.animal-bob{animation:none!important}}
+.inventory-heading{margin:12px 0 3px;font-weight:700;color:var(--muted);font-size:13px}
+.event-choices{display:flex;gap:8px;margin:6px 0 12px;flex-wrap:wrap}
+.event-choices button[aria-pressed=true]{background:#dce8cf;border-color:#5f8054}
+.recipe-list .rowline{grid-template-columns:auto minmax(0,1fr) auto}

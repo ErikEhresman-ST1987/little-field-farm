@@ -5,7 +5,7 @@ const hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 for(const [name,sc] of Object.entries(SCENES)){
  test(name+' scene stable action IDs and geometry',()=>{
   assert.equal(sc.plots.length,6);
-  assert.deepEqual(sc.hotspots.map(h=>h.id).sort(),['arrival','barn','event','house','stand']);
+  assert.deepEqual(sc.hotspots.map(h=>h.id).sort(),['arrival','barn','event','house','pasture','stand']);
   for(const r of [...sc.plots,...sc.hotspots]){
    assert.ok(r.x>=0&&r.y>=0&&r.w>0&&r.h>0&&r.x+r.w<=sc.w&&r.y+r.h<=sc.h);
   }
@@ -25,3 +25,20 @@ for(const [name,sc] of Object.entries(SCENES)){
   }
  });
 }
+
+import {ZONES,GRAPH,canTravel,zoneLandscape} from './zones.mjs';
+test('zone graph is reciprocal, no shortcuts, no dead ends',()=>{
+ assert.deepEqual(GRAPH.home,['pasture']);
+ assert.equal(canTravel('home','workshops'),false);
+ for(const [from,links] of Object.entries(GRAPH))for(const to of links)assert.ok(canTravel(to,from));
+});
+for(const [zone,layouts] of Object.entries(ZONES))for(const [name,sc] of Object.entries(layouts))test(zone+' '+name+' stable navigable targets',()=>{
+ assert.equal(sc.plots.length,0);const width=name==='portrait'?300:480;
+ for(const [i,r] of sc.hotspots.entries()){
+  assert.ok(r.x>=0&&r.y>=0&&r.x+r.w<=sc.w&&r.y+r.h<=sc.h);
+  assert.ok(Math.min(r.w,r.h)*width/sc.w>=44);
+  assert.ok(sc.hotspots.every((q,j)=>i===j||!hit(r,q)));
+ }
+ assert.deepEqual(sc.hotspots.filter(r=>canTravel(zone,r.id)).map(r=>r.id).sort(),[...GRAPH[zone]].sort());
+ assert.ok(zoneLandscape(zone,name,{chicken:true,cow:true,sheep:true}).includes('viewBox="0 0 '+sc.w+' '+sc.h+'"'));
+});
