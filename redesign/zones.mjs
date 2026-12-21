@@ -28,7 +28,7 @@ function coop(){
  return `<g data-art="chicken-coop">${shadow(100,140,94,12)}
  <path d="M34 104v32m89-32v32m39-32v32" stroke="#836245" stroke-width="8" stroke-linecap="round"/>
  <path d="M28 45h126l24 17v50H28Z" fill="#d9bc83" stroke="#896744" stroke-width="2.4"/><path d="M154 45l24 17v50h-24Z" fill="#b59565"/>${boards(28,53,126,57)}
- <path d="M16 48L83 2l83 21 27 30-34-3L84 16 31 54Z" fill="#a9664c" stroke="#765043" stroke-width="2.6"/><path d="M83 2l83 21 27 30-34-3L84 16Z" fill="#8c5543"/><path d="M32 42L84 8l71 33" fill="none" stroke="#e2a27b" stroke-width="3"/>
+ <path d="M29 47L83 9l83 38Z" fill="#e2c791" stroke="#896744" stroke-width="2"/><path d="M83 15v30M49 36h90" stroke="#b99969" stroke-width="1.5"/><path d="M16 48L83 2l83 21 27 30-34-3L84 16 31 54Z" fill="#a9664c" stroke="#765043" stroke-width="2.6"/><path d="M83 2l83 21 27 30-34-3L84 16Z" fill="#8c5543"/><path d="M32 42L84 8l71 33" fill="none" stroke="#e2a27b" stroke-width="3"/>
  <rect x="49" y="68" width="39" height="44" rx="3" fill="#63543c" stroke="#eee1b5" stroke-width="3"/><path d="M53 110h31l-22 30H31Z" fill="#b58a53" stroke="#7e6241" stroke-width="2"/><path d="M51 118h28m-35 8h29m-36 8h29" stroke="#e4c18a" stroke-width="2.6"/>
  ${glass(108,63,27,28)}<path d="M139 90h44l10 13v12h-54Z" fill="#b98c5c" stroke="#806343" stroke-width="2"/><path d="M136 90l25-12 31 12-9 6h-44Z" fill="#9c674f" stroke="#805742" stroke-width="2"/>
  ${hay(118,119,.65)}</g>`;
@@ -77,7 +77,7 @@ function bakery(){
  <path d="M23 66h184l29 21v102H23Z" fill="#bc8465" stroke="#815b46" stroke-width="2.5"/><path d="M207 66l29 21v102h-29Z" fill="#9c7057"/>
  ${brick(27,73,176,113)}<path d="M28 184h175v5H28" fill="#87654a"/>
  <path d="M165 37V-2h28v54" fill="#af785c" stroke="#805644" stroke-width="2.5"/><path d="M161-3h37v8h-37Z" fill="#ca9270" stroke="#805644"/>
- <path d="M10 71L95 12h95l49 59-32 1-35-43H96L35 77Z" fill="#a25845" stroke="#75493c" stroke-width="3"/><path d="M95 12h95l49 59-32 1-35-43H96Z" fill="#8f4f43"/>${shingles(104,19,69,4)}
+ <path d="M95 12h95l49 59H95Z" fill="#a45c47"/><path d="M10 71L95 12h95l49 59-32 1-35-43H96L35 77Z" fill="#a25845" stroke="#75493c" stroke-width="3"/><path d="M95 12h95l49 59-32 1-35-43H96Z" fill="#8f4f43"/>${shingles(104,19,69,4)}
  <path d="M27 70L95 12l84 58Z" fill="#e1c99f" stroke="#906e4e" stroke-width="2"/><path d="M32 70h142M95 20v48M55 51h79" stroke="#99764d" stroke-width="2"/>
  <rect x="66" y="44" width="58" height="22" rx="3" fill="#f3dfae" stroke="#936c46" stroke-width="1.4"/><text x="95" y="59" text-anchor="middle" font-family="Georgia,serif" font-weight="bold" font-size="12" fill="#6d4833">BAKERY</text>
  <path d="M150 184v-58a22 22 0 0144 0v58Z" fill="#775943" stroke="#e6cfaa" stroke-width="4"/><path d="M157 184v-56m11-13v69m11-69v69" stroke="#967356" stroke-width="2"/><circle cx="183" cy="151" r="2.6" fill="#e7c27a"/>
@@ -92,7 +92,7 @@ const fruit=(x,y,color)=>`<circle cx="${x}" cy="${y}" r="4.5" fill="${color}" st
 function creamery(){
  return `<g data-art="creamery-building">${shadow(129,192,119,12)}
  <path d="M15 72h166l23 20v96H15Z" fill="#f2e1b8" stroke="#9b8863" stroke-width="2.3"/><path d="M181 72l23 20v96h-23Z" fill="#d1c4a0"/>
- <path d="M6 73L40 25h130l44 50h-32l-25-37H44L22 78Z" fill="#689896" stroke="#4e7777" stroke-width="2.5"/><path d="M40 25h130l44 50h-32l-25-37H44Z" fill="#527f81"/><path d="M46 32h117m-125 12h136m-143 12h153" stroke="#a3c2b6" stroke-width="1.5" opacity=".7"/>
+ <path d="M40 25h130l44 50H6Z" fill="#689896"/><path d="M6 73L40 25h130l44 50h-32l-25-37H44L22 78Z" fill="#689896" stroke="#4e7777" stroke-width="2.5"/><path d="M40 25h130l44 50h-32l-25-37H44Z" fill="#527f81"/><path d="M46 32h117m-125 12h136m-143 12h153" stroke="#a3c2b6" stroke-width="1.5" opacity=".7"/>
  <path d="M21 82h153" stroke="#faf1d1" stroke-width="4"/><rect x="27" y="93" width="140" height="27" rx="4" fill="#719a8b" stroke="#4e7772" stroke-width="1.5"/><text x="97" y="111" text-anchor="middle" font-family="Georgia,serif" font-size="13" font-weight="bold" fill="#fff4d4">CREAMERY</text>
  <rect x="30" y="130" width="130" height="42" rx="2" fill="#557a70" stroke="#e2d5af" stroke-width="3"/><path d="M35 138h120M94 131v39" stroke="#a3b6a0" stroke-width="2"/>
  ${awning(29,119,137,'#79a39a','#fff2cc')}<path d="M24 170h146v9H24Z" fill="#bc9161" stroke="#876647" stroke-width="1.5"/>
@@ -108,7 +108,7 @@ function yarn(x,y,c){return `<g transform="translate(${x} ${y})"><circle r="8.5"
 function textile(){
  return `<g data-art="textile-building">${shadow(128,191,118,12)}
  <path d="M23 69h201l24 20v99H23Z" fill="#d6bb91" stroke="#81684a" stroke-width="2.5"/><path d="M224 69l24 20v99h-24Z" fill="#b49b77"/>
- <path d="M17 72L59 8h128l50 64h-30l-40-44H63L42 76Z" fill="#7c8274" stroke="#515f56" stroke-width="3"/><path d="M59 8h128l50 64h-30l-40-44H63Z" fill="#626f66"/><path d="M68 15h108m-100 10h109m-98 12h109" stroke="#b3b1a0" stroke-width="1.5" opacity=".7"/>
+ <path d="M59 8h128l50 64H17Z" fill="#7c8274"/><path d="M17 72L59 8h128l50 64h-30l-40-44H63L42 76Z" fill="#7c8274" stroke="#515f56" stroke-width="3"/><path d="M59 8h128l50 64h-30l-40-44H63Z" fill="#626f66"/><path d="M68 15h108m-100 10h109m-98 12h109" stroke="#b3b1a0" stroke-width="1.5" opacity=".7"/>
  <path d="M30 73L59 8l64 62Z" fill="#dac4a0" stroke="#825f44" stroke-width="2"/><path d="M59 12v60M38 55h69" stroke="#8e6c4a" stroke-width="4"/>
  <path d="M24 79h200M25 185h199M32 77v106m48-106v106m72-106v106m66-106v106" stroke="#916c4b" stroke-width="6"/><path d="M32 79l39 31M151 82l-31 33m97-34-32 25" stroke="#a4825e" stroke-width="3"/>
  <rect x="88" y="47" width="91" height="24" rx="3" fill="#f1e0bb" stroke="#8a6e4f" stroke-width="1.5"/><text x="133" y="63" text-anchor="middle" font-family="Georgia,serif" font-size="11" font-weight="bold" fill="#6a5948">WEAVING</text>
