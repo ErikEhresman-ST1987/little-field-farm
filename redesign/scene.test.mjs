@@ -42,3 +42,28 @@ for(const [zone,layouts] of Object.entries(ZONES))for(const [name,sc] of Object.
  assert.deepEqual(sc.hotspots.filter(r=>canTravel(zone,r.id)).map(r=>r.id).sort(),[...GRAPH[zone]].sort());
  assert.ok(zoneLandscape(zone,name,{chicken:true,cow:true,sheep:true}).includes('viewBox="0 0 '+sc.w+' '+sc.h+'"'));
 });
+
+// Native art remains independent of gameplay; order matters for SVG occlusion.
+for(const name of ['wide','portrait']){
+ test(name+' pasture shelters and fences have consistent depth and ownership',()=>{
+  const owned=Object.freeze({chicken:true,cow:true,sheep:true});
+  const svg=zoneLandscape('pasture',name,owned);
+  for(const [id,art] of [['chicken','chicken-coop'],['cow','dairy-barn'],['sheep','sheep-shelter']]){
+   const section=svg.split('data-art="paddock-'+id+'"')[1].split('data-art="paddock-')[0];
+   const layers=['rear-fence','shelter','animals','front-fence'].map(layer=>section.indexOf('data-layer="'+layer+'"'));
+   assert.ok(layers.every((pos,i)=>pos>=0&&(i===0||pos>layers[i-1])));
+   assert.ok(section.includes('data-art="'+art+'"'));
+  }
+  assert.equal((svg.match(/data-art="sheep-face"/g)||[]).length,2);
+  assert.ok(!zoneLandscape('pasture',name,{chicken:true,cow:true}).includes('data-art="sheep-face"'));
+  assert.equal(zoneLandscape('pasture',name,owned),svg);
+ });
+ test(name+' workshops have independent deterministic building art',()=>{
+  const svg=zoneLandscape('workshops',name);
+  for(const id of ['bakery','creamery','textile']){
+   assert.equal((svg.match(new RegExp('data-art="'+id+'-building"','g'))||[]).length,1);
+  }
+  assert.ok(svg.includes('BAKERY')&&svg.includes('CREAMERY')&&svg.includes('WEAVING'));
+  assert.equal(zoneLandscape('workshops',name),svg);
+ });
+}
