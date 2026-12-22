@@ -1,9 +1,10 @@
+import {NEIGHBOR_IDS,freshNeighbors,validateNeighbors,currentRequest,requestReady,requestReward,nextOffer,milestoneGift,relationship} from './neighbors.mjs';
 import {ORCHARD_COST,TREES,TREE_IDS,ORCHARD_RECIPES,freshOrchard,treePhase,treeYield} from './orchard.mjs';
 import {ANIMALS,FACILITIES,RECIPES,LEGACY_RECIPES,GOODS,BREAKFAST,freshFacilities,jobPhase,animalYield,recipeSeconds,batchCapacity} from './production.mjs';
 import {WELCOME,EVENTS,total,contributed,status,makeEvent,freshBoard,migrateBoard,chooseOffer,reconcile,validEvent,validateBoard,eligible,currentEvent,eventStatus,eventsWon} from './events.mjs';
 export {EVENTS,total,contributed,currentEvent,eventStatus,eventsWon};
 export const KEY='little-field-farm-redesign';
-export const VERSION=5;
+export const VERSION=6;
 export const GARDEN_UPGRADE_COST=200;
 export const cropYield=(state,id)=>CROPS[id].yield+(state.gardenImproved?1:0);
 export const CROPS={
@@ -35,9 +36,10 @@ const counts=(keys,o,max=()=>1e9)=>record(o)&&Object.keys(o).length===keys.lengt
 export function fresh(now=Date.now()){
  const inventory=Object.fromEntries(itemIds.map(id=>[id,0]));
  const planted=(id)=>({crop:id,plantedAt:Math.max(1,now-CROPS[id].seconds*1000)});
- return {version:VERSION,coins:35,inventory,beds:[planted('wheat'),planted('strawberry'),null,null,null,null],
+ const s={version:VERSION,coins:35,inventory,beds:[planted('wheat'),planted('strawberry'),null,null,null,null],
  gardenImproved:false,orchard:freshOrchard(),board:freshBoard(),animals:freshFacilities(ANIMALS),facilities:freshFacilities(FACILITIES),
  visits:[],harvested:0,sold:0};
+ s.neighbors=freshNeighbors(s);return s;
 }
 function validStations(o,defs,animal,version=VERSION){
  const legacy=version<4,recipes=version<5?LEGACY_RECIPES:RECIPES;
@@ -68,10 +70,10 @@ function validFarm(s,version=VERSION){
 const projectOrchard=o=>({owned:o.owned,trees:Object.fromEntries(TREE_IDS.map(id=>[id,o.trees[id]?{startedAt:o.trees[id].startedAt,first:o.trees[id].first}:null]))});
 export function validate(s){
  if(!record(s)||s.version!==VERSION||!validFarm(s))throw new Error('This is not a valid Little Field Farm redesign save.');
- const board=validateBoard(s.board);
+ const board=validateBoard(s.board),neighbors=validateNeighbors(s);
  if(board.offer&&board.offer.id!==EVENT.id&&!eligible(s,EVENTS[board.offer.id]))throw new Error('Ineligible event opportunity.');
  return {version:VERSION,gardenImproved:s.gardenImproved,orchard:projectOrchard(s.orchard),coins:s.coins,inventory:Object.fromEntries(itemIds.map(id=>[id,s.inventory[id]])),beds:s.beds.map(b=>b?{crop:b.crop,plantedAt:b.plantedAt}:null),
- board,animals:projectStations(s.animals),facilities:projectStations(s.facilities),visits:[...s.visits],harvested:s.harvested,sold:s.sold};
+ board,neighbors,animals:projectStations(s.animals),facilities:projectStations(s.facilities),visits:[...s.visits],harvested:s.harvested,sold:s.sold};
 }
 // Only redesign saves migrate. Validate historical shapes before projecting event records.
 export function migrate(s){
@@ -92,7 +94,12 @@ export function migrate(s){
   if(!validFarm(s,4))throw new Error('Invalid version 4 redesign save.');
   const board=validateBoard(s.board);
   if([board.offer,...board.active,...board.history].filter(Boolean).some(e=>EVENTS[e.id].type.startsWith('orchard-'))||Object.keys(board.seen).some(id=>EVENTS[id].type.startsWith('orchard-'))||board.recent.some(type=>type.startsWith('orchard-')))throw new Error('Invalid previous event board.');
-  s={...s,version:VERSION,orchard:freshOrchard(),inventory:{...Object.fromEntries(itemIds.map(id=>[id,0])),...s.inventory},board};
+  s={...s,version:5,orchard:freshOrchard(),inventory:{...Object.fromEntries(itemIds.map(id=>[id,0])),...s.inventory},board};
+ }
+ if(s?.version===5){
+  if(!validFarm(s,5))throw new Error('Invalid version 5 redesign save.');
+  const board=validateBoard(s.board);
+  s={...s,version:VERSION,board,neighbors:freshNeighbors(s)};
  }
  return validate(s);
 }
@@ -198,6 +205,23 @@ export function transition(before,action,now=Date.now()){
   }
   if(jobPhase(a.job,now).stage!=='ready')return reject('This batch is not ready yet.');
   const {product,quantity}=a.job;s.inventory[product]+=quantity;a.job=null;return success('Collected '+quantity+' × '+ITEMS[product].name+'. Stored in the barn.');
+ }
+ if(['deliver-request','pass-request','next-request'].includes(type)){
+  if(!NEIGHBOR_IDS.includes(id))return reject('Choose a neighbor.');
+  const n=s.neighbors[id];
+  if(n.serial!==action.requestSerial)return reject('This request is no longer current.');
+  if(type==='next-request'||type==='pass-request'){
+   if(n.delivered!==(type==='next-request'))return reject('This request is no longer available.');
+   nextOffer(s,id,n);return success('A different personal request is available.');
+  }
+  if(n.delivered||!requestReady(s,id))return reject('This request is complete or the barn needs more goods.');
+  const d=currentRequest(s,id),reward=requestReward(d,ITEMS);
+  for(const [k,q] of Object.entries(d.needs))s.inventory[k]-=q;
+  s.coins+=reward;n.completed++;n.delivered=true;
+  if(!s.visits.includes(id))s.visits.push(id);
+  const gift=milestoneGift(id,n.completed);
+  if(gift)s.inventory[gift.id]+=gift.quantity;
+  return success('Delivered '+d.title.toLowerCase()+' · +'+reward+' coins.'+(gift?' '+relationship(n.completed).name+'! Gift: '+gift.quantity+' '+ITEMS[gift.id].name.toLowerCase()+'.':''));
  }
  if(type==='visit'){
   if(!own(RESIDENTS,id))return reject('That neighbor is unavailable.');

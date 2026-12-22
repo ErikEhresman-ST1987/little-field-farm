@@ -1,3 +1,4 @@
+import {NEIGHBOR_IDS,currentRequest,requestReady,requestReward,relationship,nextRelationship,milestoneGift,thanks} from './neighbors.mjs';
 import {ORCHARD_COST,TREES,TREE_IDS,ORCHARD_RECIPES,treePhase,treeYield} from './orchard.mjs';
 import {orchardTreeArt} from './orchard-art.mjs';
 import {KEY,CROPS,ITEMS,itemIds,EVENTS,currentEvent,RESIDENTS,eventsWon,ids,openStore,transition,phase,eventStatus,contributed,total,backup,restore,fresh,cropYield,GARDEN_UPGRADE_COST} from './model.mjs';
@@ -97,6 +98,7 @@ function updateMap(){
   if(a){const p=jobPhase(a.job,time());label=!a.level?'Unlock':p.stage==='ready'?'Collect':p.stage==='working'?when(p.left):id in ANIMALS?'Feed':'Make goods';
    el.dataset.ready=String(p.stage==='ready');el.dataset.locked=String(!a.level);}
   else if(id==='event'&&eventStatus(state,time())!=='open')label='New event';
+  else if(id==='arrival'){const ready=NEIGHBOR_IDS.filter(k=>requestReady(state,k)).length,open=NEIGHBOR_IDS.filter(k=>!state.neighbors[k].delivered).length;label=ready?ready+' ready':open?open+' requests':'Visit';el.dataset.ready=String(ready>0);}
   status.textContent=label;status.hidden=!label;
   const title=byArea[id]||el.querySelector('.hot-name').textContent;el.setAttribute('aria-label',title+(label?', '+label:''));
  });
@@ -135,10 +137,17 @@ function stockRows(selling){
 function standPanel(){return '<p>Sell produce and finished goods, or save them for recipes and events.</p>'+stockRows(true);}
 function barnPanel(){const count=Object.values(state.inventory).reduce((a,b)=>a+b,0);return `<p>${count} items stored. All farm areas share this inventory.</p>`+stockRows(false);}
 function arrivalPanel(){
- const e=currentEvent(state),def=e&&EVENTS[e.id],active=eventStatus(state,time());
- const line=def?.host===person&&['available','open'].includes(active)?def.line:person==='juliette'?'I’m always happy to see fresh ingredients from the farm. Check the event board for our next gathering.':RESIDENTS[person].line;
- return `<p>Stop by and say hello.</p><div class="neighbor-grid">${Object.entries(RESIDENTS).filter(([id])=>id!=='gramps').map(([id,n])=>`<button class="resident" data-action="visit" data-id="${id}" aria-pressed="${person===id}">${portrait(id)}<span><strong>${n.name}</strong><span class="sub">${n.role}${state.visits.includes(id)?' · Met':''}</span></span></button>`).join('')}</div>
- <div class="dialogue">${portrait(person)}<div><strong>${RESIDENTS[person].name}</strong><p>${line}</p></div></div>`;
+ const n=state.neighbors[person],d=currentRequest(state,person),level=relationship(n.completed),next=nextRelationship(n.completed),gift=n.delivered&&milestoneGift(person,n.completed);
+ const reward=requestReward(d,ITEMS),attrs=`data-id="${person}" data-request="${n.serial}"`;
+ const residents=NEIGHBOR_IDS.map(id=>{const r=RESIDENTS[id],entry=state.neighbors[id],status=entry.delivered?'Delivered':requestReady(state,id)?'Ready to deliver':'Request available';
+  return `<button class="resident" data-action="visit" data-id="${id}" aria-pressed="${person===id}">${portrait(id)}<span><strong>${r.name}</strong><span class="sub">${r.role}</span><span class="request-status" data-ready="${status==='Ready to deliver'}">${status}</span></span></button>`;
+ }).join('');
+ const progress=next?`<div class="progress" role="progressbar" aria-label="Relationship progression" aria-valuemin="0" aria-valuemax="${next.at-level.at}" aria-valuenow="${n.completed-level.at}"><span style="width:${(n.completed-level.at)/(next.at-level.at)*100}%"></span></div><span class="sub">${next.at-n.completed} more to ${next.name}</span>`:'<span class="sub">Your friendship is flourishing.</span>';
+ const relationshipCard=`<div class="friendship"><div class="friendship-heading"><strong>${level.name}</strong><span>${n.completed} requests completed</span></div>${progress}</div>`;
+ const rows=Object.entries(d.needs).map(([id,needed])=>`<div class="rowline">${itemArt(id)}<div><strong>${ITEMS[id].name}</strong><span class="sub">${state.inventory[id]} in barn</span></div><strong class="request-count" data-ready="${state.inventory[id]>=needed}">${Math.min(state.inventory[id],needed)}/${needed}${state.inventory[id]>=needed?' ✓':''}</strong></div>`).join('');
+ const order=n.delivered?`<div class="status-strip"><div><strong>${d.title} · Delivered</strong><span class="sub">+${reward} coins received${gift?' · Gift: '+gift.quantity+' '+ITEMS[gift.id].name.toLowerCase():''}</span></div></div>${button('Next request','next-request',attrs)}`:
+  `<div class="request-order"><div class="friendship-heading"><strong>${d.title}</strong><strong>${reward} coins</strong></div>${rows}<div class="button-row">${button('Deliver order','deliver-request',attrs,'primary',!requestReady(state,person))}${button('Pass for now','pass-request',attrs,'outline')}</div><span class="sub">No deadline. Delivery uses the listed goods from your barn.</span></div>`;
+ return `<div class="neighbor-grid">${residents}</div><div class="dialogue">${portrait(person)}<div><strong>${RESIDENTS[person].name}</strong><p>${n.delivered?thanks[person]:d.line}</p></div></div>${relationshipCard}${order}`;
 }
 function eventHistory(){
  const b=state.board;
@@ -259,6 +268,7 @@ document.addEventListener('click',e=>{
  if(!state)return;
  if(action==='bed'){const i=Number(index);if(Number.isInteger(i)&&i>=0&&i<6){if(b.classList.contains('plot')&&phase(state.beds[i],time()).stage===3){selected=i;act({type:'harvest',index:i});}else pick(i,b);}return;}
  if(action==='visit'){person=id;act({type:'visit',id});return;}
+ if(['deliver-request','pass-request','next-request'].includes(action)){act({type:action,id,requestSerial:Number(b.dataset.request)});return;}
  if(action==='plant'||action==='harvest'){act({type:action,id,index:selected});return;}
  if(action==='sell'||action==='give'){act({type:action,id,quantity:Number(q),eventSerial:Number(b.dataset.event)});return;}
  if(action==='choose-legacy-event'){const serial=Number(b.dataset.event);if(state.board.active.length===2&&state.board.active.some(x=>x.serial===serial)){legacyChoice=serial;tell('');renderPanel();}return;}
