@@ -3,7 +3,7 @@
 **Authority:** [Goal Box](GOAL-BOX.md), [Project Foundation](PROJECT-FOUNDATION.md). Shared guidance: [Module Library START-HERE](https://github.com/ErikEhresman-ST1987/module-library/blob/main/START-HERE.md).
 
 ## Current direction
-Approved cozy farming/community redesign: farming, cozy atmosphere, characters and events; short dialogue, Home Farm hub and separate expansion screens; light simulation, moderate production, hybrid upgrades, opportunity-based expansion, living mature farm. Native SVG/CSS/HTML visual direction; no new Workshop enhancement. **Fresh start approved: no previous saved-game preservation or migration.** Protect the redesigned game's own saves. Foundation and roadmap approved. R01 and R01a player-tested and accepted. R02 and visual refinements R02a/R02b player-tested and accepted; R02c community event lifecycle deployed, played and accepted. R02d seven farm improvements approved, implemented, deployed, live smoke-verified and player accepted. R03 orchard is the next planning increment; precise proposed scope awaits approval.
+Approved cozy farming/community redesign: farming, cozy atmosphere, characters and events; short dialogue, Home Farm hub and separate expansion screens; light simulation, moderate production, hybrid upgrades, opportunity-based expansion, living mature farm. Native SVG/CSS/HTML visual direction; no new Workshop enhancement. **Fresh start approved: no previous saved-game preservation or migration.** Protect the redesigned game's own saves. Foundation and roadmap approved. R01 and R01a player-tested and accepted. R02 and visual refinements R02a/R02b player-tested and accepted; R02c community event lifecycle deployed, played and accepted. R02d seven farm improvements approved, implemented, deployed, live smoke-verified and player accepted. R03 orchard is next; Erik endorsed the scope with higher individual tree prices; implementation authorization pending.
 
 ## Actual state and recoverable checkpoint
 - Current main before Foundation documentation: `5c429f3469e4a675b413bf7c99a226b797e0b1e1`. Root index redirects to `scene-rebuild/`. This is the prior working implementation, not the redesign. Historical safe user-played checkpoint: Andy PR #14 squash `a33ff5fbd0af03e9d80eb2c3b919cfebb9686338`; operator completed all three Andy chapters on iPad and confirmed both Andy and Juliette remained Completed after reload. Existing farm/coins remained visible. Juliette's *The Unexpected Dinner Guest* had previously been fully played and verified; restored Ink PR #10 `f4baafed92b16a896e30fd48fa17424e8872aad1`. Source/story canon recoverable in Git.
@@ -118,18 +118,18 @@ Introduce through a meaningful expansion opportunity, accessible reciprocal path
 ## R02d player evaluation — 2026-12-22
 Erik confirmed all upgrades, double batches and expanded facilities tested and working well, and explicitly stated that they add interest and playability. R02d accepted. No further balance change requested; preserve current upgrade behavior. This is qualitative player evidence, not a controlled economy benchmark or physical offline test. Advance to orchard planning; no automatic implementation.
 
-## R03 — Orchard proposed meaningful slice (awaiting approval, 2026-12-22)
+## R03 — Orchard meaningful slice (design endorsed with revised tree prices, 2026-12-22)
 **Purpose:** a genuinely different growing loop (permanent plantings and renewable fruit/nuts) plus worthwhile uses of existing workshop capacity, and new optional events. Preserve all existing gameplay, art and progress. Code inspection confirms graph Home ↔ Pasture ↔ Workshops, model schema 4, existing ingredient/recipe, double-batch and eligible-event rotation contracts. Proposed extension:
 - One permanent 500-coin orchard land opportunity at the Production Yard, with a reciprocal gate/path between workshops and orchard; retain Home Farm's single outbound route. No travel delay or mandatory prerequisite upgrades. Six dedicated tree locations, each individually purchasable, with clearly different silhouettes/fruit and plant/growing/ready labels. Plant once, then harvest and begin next regrowth automatically; one ready harvest holds indefinitely (including offline), no stacked production, decay, pruning chores or mandatory visits. Initial establishment takes twice the recurring interval. Existing garden tool purchase remains useful: proposed +1 on orchard harvest as well. No separate orchard upgrade initially.
 | Tree | Purchase | First harvest | Regrow | Base yield | Sale/unit |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Apple | 60 | 180 s | 90 s | 3 | 8 |
-| Peach | 75 | 200 s | 100 s | 3 | 9 |
-| Lemon | 65 | 180 s | 90 s | 3 | 8 |
-| Cherry | 90 | 240 s | 120 s | 3 | 10 |
-| Mango | 110 | 300 s | 150 s | 2 | 12 |
-| Almond | 100 | 300 s | 150 s | 2 | 10 |
-Land plus all six trees = 1000 coins. Prices, times and yields are initial balance proposals, not validated behavioral outcomes. Trees use shared barn and stand; raw goods sell independently. Six recipes leverage existing workshop upgrades, with positive margin over ingredient stand value:
+| Apple | 180 | 180 s | 90 s | 3 | 8 |
+| Peach | 225 | 200 s | 100 s | 3 | 9 |
+| Lemon | 195 | 180 s | 90 s | 3 | 8 |
+| Cherry | 270 | 240 s | 120 s | 3 | 10 |
+| Mango | 330 | 300 s | 150 s | 2 | 12 |
+| Almond | 300 | 300 s | 150 s | 2 | 10 |
+Erik approved the R03 design with the explicit change to triple each tree's purchase price, leaving the land price at 500 coins. Individual trees total 1500 coins; land plus all six trees = 2000 coins. Intent: make orchard development gradual and worthwhile, given the player's substantial coin balance, without forcing sequential purchase order. Times and yields remain approved starting balance candidates, not validated behavioral outcomes. Trees use shared barn and stand; raw goods sell independently. Six recipes leverage existing workshop upgrades, with positive margin over ingredient stand value:
 | Recipe | Facility | Ingredients | Base seconds | Sale |
 | --- | --- | --- | ---: | ---: |
 | Apple pie | Bakery | 2 apple, 2 wheat, 1 egg | 90 | 45 |
@@ -151,4 +151,4 @@ Existing first improvement shortens timers; second improvement permits optional 
 - Earlier Continuity preserved in Git history. Historical documents/code do not override approved Goal Box/Foundation or active entrypoint evidence.
 
 ## Continuation checkpoint
-R01–R02c gameplay and visual refinements accepted; R02c code checkpoint `5a67035ba9541f866b86250e3e335d626523ec11`, deployed and played for 45 minutes with positive feedback. R02d approved, deployed, automated and live smoke verified, and accepted by Erik 2026-12-22. **Next action: review and approve the proposed R03 orchard scope above.** No orchard implementation authorized yet. Retain the accepted experience and redesigned farm saves. Update this file at meaningful implementation, verification, play and evaluation checkpoints; no parallel status ledger.
+R01–R02c gameplay and visual refinements accepted; R02c code checkpoint `5a67035ba9541f866b86250e3e335d626523ec11`, deployed and played for 45 minutes with positive feedback. R02d approved, deployed, automated and live smoke verified, and accepted by Erik 2026-12-22. **Next action: obtain implementation authorization for the R03 orchard scope with revised tree prices.** No orchard implementation authorized yet. Retain the accepted experience and redesigned farm saves. Update this file at meaningful implementation, verification, play and evaluation checkpoints; no parallel status ledger.
