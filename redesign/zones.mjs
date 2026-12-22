@@ -1,13 +1,15 @@
 // Connected farm scenes. All paths are explicit, reciprocal, free to traverse.
 import {sceneDefs,tree,bush,fence,barn,gateArt} from './art.mjs';
+import {TREES} from './orchard.mjs';
 import {ANIMALS,FACILITIES} from './production.mjs';
 const hot=(id,label,x,y,w,h)=>({id,label,x,y,w,h});
-export const GRAPH={home:['pasture'],pasture:['home','workshops'],workshops:['pasture']};
+export const GRAPH={home:['pasture'],pasture:['home','workshops'],workshops:['pasture','orchard'],orchard:['workshops']};
 export const canTravel=(from,to)=>GRAPH[from]?.includes(to)===true;
 const layout=(portrait,objects,gates)=>({w:portrait?600:1000,h:portrait?880:650,plots:[],hotspots:[...objects,...gates]});
 const objects=(defs,portrait)=>Object.entries(defs).map(([id,d],i)=>portrait?hot(id,d.name,32,100+i*213,536,197):hot(id,d.name,30+i*325,140,290,345));
-const gates=(portrait,home)=>portrait?[hot(home?'home':'pasture',home?'Home Farm':'Pasture',35,756,200,112),...(home?[hot('workshops','Workshops',365,756,200,112)]:[])]:[hot(home?'home':'pasture',home?'Home Farm':'Pasture',42,508,178,130),...(home?[hot('workshops','Workshops',780,508,178,130)]:[])];
-export const ZONES=Object.fromEntries(['pasture','workshops'].map(zone=>[zone,Object.fromEntries(['wide','portrait'].map(name=>{const p=name==='portrait';return [name,layout(p,objects(zone==='pasture'?ANIMALS:FACILITIES,p),gates(p,zone==='pasture'))]}))]));
+const gates=(p,zone)=>GRAPH[zone].map((id,i)=>hot(id,{home:'Home Farm',pasture:'Pasture',workshops:'Workshops',orchard:'Orchard'}[id],p?(i?365:35):(i?780:42),p?756:508,p?200:178,p?112:130));
+const treePlots=p=>Object.entries(TREES).map(([id,d],i)=>p?hot(id,d.tree,35+(i%2)*285,130+Math.floor(i/2)*199,245,177):hot(id,d.tree,75+(i%3)*300,140+Math.floor(i/3)*176,250,165));
+export const ZONES=Object.fromEntries(['pasture','workshops','orchard'].map(zone=>[zone,Object.fromEntries(['wide','portrait'].map(name=>{const p=name==='portrait';return [name,layout(p,zone==='orchard'?treePlots(p):objects(zone==='pasture'?ANIMALS:FACILITIES,p),gates(p,zone))]}))]));
 const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
 function animal(id,x,y,scale=1,flip=1){
  const shapes={
@@ -130,6 +132,7 @@ function workshop(id,h,portrait){
  ${portrait?`<g transform="translate(350 119)">${shadow(0,32,71,8)}<path d="M-61-2h122v12H-61Z" fill="#b89062" stroke="#8a6947" stroke-width="2"/><path d="M-50 10v25m100-25v25" stroke="#8a6947" stroke-width="6"/>${id==='bakery'?loaf(-37,-4,1.35)+loaf(-8,-4,1.3)+loaf(24,-3,1.2):id==='creamery'?churn(-38,-37,1)+crate(-2,-22,46,19)+repeat(5,i=>fruit(3+i*8,-24,i%2?'#d48075':'#dfbc63')):yarn(-32,-10,'#a980aa')+yarn(-10,-10,'#dbb779')+yarn(16,-10,'#7caaa4')+yarn(40,-10,'#efd4c1')}</g>`:''}
  ${bush(portrait?w-22:26,q-38,.43)}${bush(w-30,q-42,.48)}</g>`;
 }
+const orchardPlot=r=>`<g data-art="orchard-plot" transform="translate(${r.x} ${r.y})"><path d="M12 25Q${r.w/2} 0 ${r.w-12} 25L${r.w-4} ${r.h-18}Q${r.w/2} ${r.h+4} 4 ${r.h-18}Z" fill="#a9bc81" stroke="#94ab70" stroke-width="1.5"/><ellipse cx="${r.w/2}" cy="${r.h-16}" rx="${r.w*.4}" ry="15" fill="#b5a27a" opacity=".45"/></g>`;
 export function zoneLandscape(zone,layoutName,owned={}){
  const sc=ZONES[zone][layoutName],w=sc.w,h=sc.h,p=layoutName==='portrait';
  return `<svg class="scene" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" aria-hidden="true">${sceneDefs}
@@ -139,7 +142,8 @@ export function zoneLandscape(zone,layoutName,owned={}){
  <path d="M0 165Q${w*.2} 60 ${w*.45} 135T${w} 122V${h}H0Z" fill="url(#lf-field)"/><rect y="130" width="${w}" height="${h-130}" fill="url(#lf-grass)"/>
  ${repeat(p?9:14,i=>tree(i*78+Math.sin(i*2.1)*9,(p?98:145)+Math.cos(i*1.5)*8,.43+(i%4)*.095))}
  <path d="M0 ${p?742:520}Q${w*.5} ${p?710:486} ${w} ${p?742:520}" fill="none" stroke="#dfc99b" stroke-width="${p?46:61}" stroke-linecap="round"/>
- ${sc.hotspots.map(r=>r.id==='home'||r.id==='pasture'||r.id==='workshops'?gateArt(r.x,r.y,r.w,r.h,r.id==='workshops'?0:180):zone==='pasture'?pen(r.id,r,owned[r.id],p):workshop(r.id,r,p)).join('')}
+ ${zone==='orchard'?'<g fill="none" stroke="#ddc697" stroke-width="14" opacity=".8">'+(p?'<path d="M300 138V748"/>':'<path d="M350 140V517M650 140V517M70 310H930"/>')+'</g>':''}
+ ${sc.hotspots.map(r=>canTravel(zone,r.id)?gateArt(r.x,r.y,r.w,r.h,GRAPH[zone].indexOf(r.id)===1?0:180):zone==='orchard'?orchardPlot(r):zone==='pasture'?pen(r.id,r,owned[r.id],p):workshop(r.id,r,p)).join('')}
  ${p?bush(w/2,h-27,.8):[bush(340,h-32,.9),bush(665,h-28,.8)].join('')}
  </svg>`;
 }

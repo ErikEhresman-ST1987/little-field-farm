@@ -1,3 +1,4 @@
+import {legacyItemIds} from './model.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fresh,migrate,validate,transition,backup,restore,openStore,KEY,CROPS,cropYield,GARDEN_UPGRADE_COST,currentEvent,ITEMS,EVENT} from './model.mjs';
@@ -42,11 +43,11 @@ test('workshop expansion prices and prerequisites; every recipe accepts 1 or 2 b
  }
 });
 test('v3 migration preserves exact board, crop, inventory, coins, animal and single-batch job timestamps; invalid data and quota protected',()=>{
- let old=rich();old=act(old,{type:'start-event',eventSerial:currentEvent(old).serial});old=act(old,{type:'harvest',index:0});old=act(old,{type:'give',eventSerial:1,id:'wheat',quantity:1});old=tier2(old,'facility','bakery');old.inventory.wheat=3;old.inventory.chard=1;old=act(old,{type:'feed',id:'chicken'});old=act(old,{type:'produce',id:'bakery',recipe:'bread'});old.version=3;delete old.gardenImproved;delete old.facilities.bakery.job.quantity;
+ let old=rich();old=act(old,{type:'start-event',eventSerial:currentEvent(old).serial});old=act(old,{type:'harvest',index:0});old=act(old,{type:'give',eventSerial:1,id:'wheat',quantity:1});old=tier2(old,'facility','bakery');old.inventory.wheat=3;old.inventory.chard=1;old=act(old,{type:'feed',id:'chicken'});old=act(old,{type:'produce',id:'bakery',recipe:'bread'});old.version=3;delete old.orchard;old.inventory=Object.fromEntries(legacyItemIds.map(id=>[id,old.inventory[id]]));delete old.gardenImproved;delete old.facilities.bakery.job.quantity;
  const raw=JSON.stringify(old);let stored=raw,writes=0;
  const store={getItem:()=>stored,setItem:(k,v)=>{assert.equal(k,KEY);stored=v;writes++;}};
- let s=openStore(store,T).state;assert.equal(writes,1);assert.equal(s.version,4);assert.equal(s.gardenImproved,false);
- for(const key of ['coins','inventory','beds','board','animals','visits','harvested','sold'])assert.deepEqual(s[key],old[key]);
+ let s=openStore(store,T).state;assert.equal(writes,1);assert.equal(s.version,5);assert.equal(s.gardenImproved,false);
+ for(const key of ['coins','inventory','beds','board','animals','visits','harvested','sold'])assert.deepEqual(key==='inventory'?Object.fromEntries(legacyItemIds.map(id=>[id,s.inventory[id]])):s[key],old[key]);
  assert.deepEqual(s.facilities.bakery.job,{...old.facilities.bakery.job,quantity:1});
  assert.deepEqual(openStore(store,T).state,s);assert.equal(writes,1);assert.deepEqual(restore({app:'little-field-farm-redesign',format:1,data:old}),s);
  const invalid=structuredClone(old);invalid.facilities.bakery.level=3;assert.throws(()=>migrate(invalid));invalid.facilities.bakery.level=2;invalid.facilities.bakery.job.finish++;assert.throws(()=>migrate(invalid));

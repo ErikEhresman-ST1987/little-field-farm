@@ -1,3 +1,4 @@
+import {orchardItemArt} from './orchard-art.mjs';
 // Native scene: fixed authored composition, local reusable geometry and stable crop anchors.
 // No gameplay state or randomness in artwork; stage is supplied by the model.
 const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
@@ -153,6 +154,6 @@ const goodsArt={
  scarf:'<path d="M-15-24Q-3-37 9-23L7-11l9 12H6L0-10-6 2h-9l7-19Z" fill="#73919b" stroke="#4d6b78" stroke-width="2"/><path d="M-12-24L4-18m-14 4 12 4m-15 8 5 3m18-6 4 4" stroke="#c4cfd0" stroke-width="2"/>'
 };
 function drink(id){return `<path d="M-12-27h24L8 0H-8Z" fill="${id==='dragonfruit-smoothie'?'#d46a9a':'#e3a39d'}" stroke="#9b6c6c" stroke-width="2"/><ellipse cy="-27" rx="12" ry="4" fill="#f7d5c3"/><path d="M1-27l4-10h7" stroke="#648e76" stroke-width="3" fill="none"/><path d="M-7-21l2 15" stroke="#fff" opacity=".45" stroke-width="3"/>`;}
-export function itemArt(id){return `<svg class="item-art" aria-hidden="true" viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" fill="#e6ebd3"/><g transform="translate(26 40) scale(1.15)">${goodsArt[id]||(id.endsWith("-smoothie")?drink(id):plant(id,3))}</g></svg>`;}
+export function itemArt(id){return `<svg class="item-art" aria-hidden="true" viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" fill="#e6ebd3"/><g transform="translate(26 40) scale(1.15)">${orchardItemArt(id)||goodsArt[id]||(id.endsWith("-smoothie")?drink(id):plant(id,3))}</g></svg>`;}
 // Approved resident portraits live separately from scene geometry.
 export {portrait} from './portraits.mjs';

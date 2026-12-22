@@ -1,13 +1,15 @@
+import {ORCHARD_COST,TREES,TREE_IDS,ORCHARD_RECIPES,treePhase,treeYield} from './orchard.mjs';
+import {orchardTreeArt} from './orchard-art.mjs';
 import {KEY,CROPS,ITEMS,itemIds,EVENTS,currentEvent,RESIDENTS,eventsWon,ids,openStore,transition,phase,eventStatus,contributed,total,backup,restore,fresh,cropYield,GARDEN_UPGRADE_COST} from './model.mjs';
 import {landscape,SCENES,plotArt,itemArt,portrait} from './art.mjs';
 import {ZONES,canTravel,zoneLandscape} from './zones.mjs';
 import {ANIMALS,FACILITIES,RECIPES,jobPhase,animalYield,recipeSeconds,batchCapacity} from './production.mjs';
 import {LEVELS} from './events.mjs';
 const $=id=>document.getElementById(id);
-const byArea={crops:'Kitchen garden',stand:'Farm stand',barn:'Storage barn',arrival:'Arrival & neighbors',event:'Event board',house:'Farmhouse',...Object.fromEntries(Object.entries({...ANIMALS,...FACILITIES}).map(([id,d])=>[id,d.name]))};
+const byArea={crops:'Kitchen garden',stand:'Farm stand',barn:'Storage barn',arrival:'Arrival & neighbors',event:'Event board',house:'Farmhouse','orchard-land':'Orchard land',...Object.fromEntries(Object.entries(TREES).map(([id,d])=>[id,d.tree])),...Object.fromEntries(Object.entries({...ANIMALS,...FACILITIES}).map(([id,d])=>[id,d.name]))};
 let store,state,area=null,selected=0,person='juliette',lastEvent='',timer=null;
 let layout=null,returnTarget=null,zone='home',sceneSignature='',legacyChoice=null;
-const zoneNames={home:'Home Farm',pasture:'Livestock farm',workshops:'Production yard'};
+const zoneNames={home:'Home Farm',pasture:'Livestock farm',workshops:'Production yard',orchard:'Orchard'};
 const portraitQuery=matchMedia('(orientation: portrait)');
 const dialog=$('context');
 const time=()=>Date.now();
@@ -29,13 +31,13 @@ function act(action){
   const result=transition(state,action,time());
   if(!result.ok){tell(result.message,true);return false;}
   if(result.state!==state&&!save(result.state))return false;
-  if(action.type==='plant'||action.type==='harvest')closePanel();
+  if(['plant','harvest','plant-tree','harvest-tree'].includes(action.type))closePanel();
   tell(result.message);render();return true;
  }catch(e){tell('Unable to complete this action. Your saved farm is unchanged.',true);console.error(e);return false;}
 }
 function areaTo(next,trigger){
  if(!state||!byArea[next])return;
- if(next==='event'){syncEvents();legacyChoice=null;}area=next;returnTarget=trigger?.dataset.area?{area:trigger.dataset.area}:{bed:selected};
+ if(next==='event'){syncEvents();legacyChoice=null;}area=next;returnTarget=trigger?.dataset.area?{area:trigger.dataset.area}:trigger?.dataset.destination?{destination:trigger.dataset.destination}:{bed:selected};
  tell('');renderPanel();updatePlots();
  if(!dialog.open){
   dialog.showModal();
@@ -45,7 +47,7 @@ function areaTo(next,trigger){
 }
 function focusFarm(){
  if(!returnTarget)return;
- const target=returnTarget.area?document.querySelector('.hotspot[data-area="'+returnTarget.area+'"]'):document.querySelector('.plot[data-index="'+returnTarget.bed+'"]');
+ const target=returnTarget.area?document.querySelector('.hotspot[data-area="'+returnTarget.area+'"]'):returnTarget.destination?document.querySelector('.hotspot[data-destination="'+returnTarget.destination+'"]'):document.querySelector('.plot[data-index="'+returnTarget.bed+'"]');
  target?.focus({preventScroll:true});returnTarget=null;
 }
 function syncEvents(){
@@ -80,15 +82,18 @@ function initScene(){
 }
 function travel(to){
  if(!state||!canTravel(zone,to))return;
+ if(to==='orchard'&&!state.orchard.owned){areaTo('orchard-land',document.querySelector('[data-destination="orchard"]'));return;}
  const previous=zone;closePanel();zone=to;initScene();tell('');window.scrollTo(0,0);
  const back=document.querySelector('[data-destination="'+previous+'"]');
  back?.focus({preventScroll:true});
 }
 function updateMap(){
  if(!state)return;
+ const gate=document.querySelector('.hotspot[data-destination="orchard"]');if(gate){const label=state.orchard.owned?'':'Buy land · '+ORCHARD_COST;const status=gate.querySelector('.map-status');status.textContent=label;status.hidden=!label;gate.setAttribute('aria-label','Orchard'+(label?', '+label:''));}
  document.querySelectorAll('.hotspot[data-area]').forEach(el=>{
   const id=el.dataset.area,a=state.animals[id]||state.facilities[id],status=el.querySelector('.map-status');
   let label='';
+  if(TREES[id]){const p=treePhase(state.orchard.trees[id],id,time());label=p.stage==='empty'?'Plant · '+TREES[id].cost:p.stage==='ready'?'Harvest':when(p.left);el.dataset.ready=String(p.stage==='ready');el.dataset.locked=String(p.stage==='empty');if(el.dataset.art!==p.stage){el.querySelector('svg')?.remove();el.insertAdjacentHTML('afterbegin',orchardTreeArt(id,p.stage));el.dataset.art=p.stage;}}
   if(a){const p=jobPhase(a.job,time());label=!a.level?'Unlock':p.stage==='ready'?'Collect':p.stage==='working'?when(p.left):id in ANIMALS?'Feed':'Make goods';
    el.dataset.ready=String(p.stage==='ready');el.dataset.locked=String(!a.level);}
   else if(id==='event'&&eventStatus(state,time())!=='open')label='New event';
@@ -121,8 +126,8 @@ function cropPanel(){
  return controls;
 }
 function stockRows(selling){
- const groups=[['Crops',ids],['Animal goods',Object.values(ANIMALS).map(a=>a.goods)],['Prepared goods',Object.keys(RECIPES)]];
- return groups.map(([heading,keys])=>`<div class="inventory-heading">${heading}</div>`+keys.map(id=>{
+ const groups=[['Crops',ids],['Animal goods',Object.values(ANIMALS).map(a=>a.goods)],...(state.orchard.owned?[['Orchard produce',TREE_IDS.filter(id=>state.orchard.trees[id])]]:[]),['Prepared goods',Object.keys(RECIPES).filter(id=>!ORCHARD_RECIPES[id]||Object.keys(RECIPES[id].needs).every(k=>!TREES[k]||state.orchard.trees[k]))]];
+ return groups.filter(([,keys])=>keys.length).map(([heading,keys])=>`<div class="inventory-heading">${heading}</div>`+keys.map(id=>{
   const c=ITEMS[id],q=state.inventory[id];
   return `<div class="rowline">${itemArt(id)}<div><strong>${c.name}</strong><span class="sub">${selling?q+' in barn · '+c.price+' coins each':c.usage}</span></div>${selling?`<div class="actions">${button('Sell 1','sell',`data-id="${id}" data-q="1"`,'outline',q<1)}${button('Sell all','sell',`data-id="${id}" data-q="${q}"`,'primary',q<1)}</div>`:`<strong>${q}</strong>`}</div>`;
  }).join('')).join('');
@@ -171,7 +176,7 @@ function facilityPanel(){
  const f=FACILITIES[area],a=state.facilities[area],p=jobPhase(a.job,time()),capacity=batchCapacity(a.level);
  if(!a.level)return `<p>Open this workshop to turn farm ingredients into valuable goods.</p>${button('Open workshop · '+f.cost+' coins','buy-facility',`data-id="${area}"`,'primary',state.coins<f.cost)}`;
  const active=a.job?`<div class="status-strip">${itemArt(a.job.product)}<div><strong>${a.job.quantity} × ${ITEMS[a.job.product].name}</strong><span class="sub" id="job-time">${p.stage==='ready'?'Ready to collect':when(p.left)+' until ready'}</span></div>${button('Collect '+a.job.quantity,'collect-product',`data-id="${area}"`,'primary',p.stage!=='ready')}</div>`:'<p>Choose a recipe. Ingredients come from the shared barn.</p>';
- const list=Object.entries(RECIPES).filter(([id,r])=>r.facility===area).map(([id,r])=>{
+ const list=Object.entries(RECIPES).filter(([id,r])=>r.facility===area&&(!ORCHARD_RECIPES[id]||Object.keys(r.needs).every(k=>!TREES[k]||state.orchard.trees[k]))).map(([id,r])=>{
   const enough=q=>Object.entries(r.needs).every(([k,n])=>state.inventory[k]>=n*q);
   const requirements=q=>Object.entries(r.needs).map(([k,n])=>ITEMS[k].name+' '+state.inventory[k]+'/'+n*q).join(' · ');
   const attrs=`data-id="${area}" data-recipe="${id}"`;
@@ -181,12 +186,20 @@ function facilityPanel(){
  const upgrade=a.level===1?button('Improve equipment · '+f.upgrade+' coins','upgrade-facility',`data-id="${area}"`,'outline',!!a.job||state.coins<f.upgrade)+'<p>25% shorter production times.</p>':a.level===2?button('Expand equipment · '+f.expansion+' coins','expand-facility',`data-id="${area}"`,'outline',!!a.job||state.coins<f.expansion)+'<p>Make 1 or 2 batches at once, using ingredients for each batch.</p>':'<p>Expanded equipment · 2 batches in the same improved production time.</p>';
  return active+'<div class="recipe-list">'+list+'</div>'+upgrade;
 }
+function orchardLandPanel(){
+ return state.orchard.owned?'<p>Your orchard is ready. Choose which trees to plant.</p><button class="primary" data-destination="orchard">Enter orchard</button>':'<p>Open a new farm area with six permanent fruit and nut trees. Buy each tree separately, in any order. Trees regrow after every harvest.</p>'+button('Buy orchard · '+ORCHARD_COST+' coins','buy-orchard','','primary',state.coins<ORCHARD_COST);
+}
+function treePanel(){
+ const id=area,d=TREES[id],p=treePhase(state.orchard.trees[id],id,time()),q=treeYield(state,id);
+ return '<div class="status-strip">'+itemArt(id)+'<div><strong>'+d.tree+'</strong><span class="sub">Yields '+q+' '+d.name.toLowerCase()+' · '+d.price+' coins each</span></div></div><p>'+d.usage+'. First harvest in '+when(d.seconds*2)+', then regrows every '+when(d.seconds)+'. No watering or replanting needed.</p>'+
+ (p.stage==='empty'?button('Plant · '+d.cost+' coins','plant-tree','data-id="'+id+'"','primary',state.coins<d.cost):'<p id="tree-time">'+(p.stage==='ready'?'Ready to harvest':when(p.left)+' until harvest')+'</p>'+button('Harvest '+q,'harvest-tree','data-id="'+id+'"','primary',p.stage!=='ready'));
+}
 function housePanel(){
  return `<div class="dialogue">${portrait('gramps')}<div><strong>Gramps</strong><p>${RESIDENTS.gramps.line}</p></div></div><div class="house-summary"><div class="stat"><span class="sub">Harvested</span><strong>${state.harvested}</strong></div><div class="stat"><span class="sub">Sold</span><strong>${state.sold}</strong></div><div class="stat"><span class="sub">Events won</span><strong>${eventsWon(state)}</strong></div></div>
  <div class="status-strip"><div><strong>Garden tools</strong><span class="sub">${state.gardenImproved?'Improved · +1 item per harvest':'Improve for +1 item from every harvest.'}</span></div>${state.gardenImproved?'':button('Improve · '+GARDEN_UPGRADE_COST+' coins','upgrade-garden','','outline',state.coins<GARDEN_UPGRADE_COST)}</div>
  <p>Your farm is saved automatically on this device. Keep a JSON backup if you want to move it or recover your progress.</p><div class="button-row">${button('Save backup','export')}${button('Restore backup','import','','outline')}${button('Check for updates','update','','outline')}</div>`;
 }
-const panels={crops:cropPanel,stand:standPanel,barn:barnPanel,arrival:arrivalPanel,event:eventsPanel,house:housePanel,...Object.fromEntries(Object.keys(ANIMALS).map(id=>[id,animalPanel])),...Object.fromEntries(Object.keys(FACILITIES).map(id=>[id,facilityPanel]))};
+const panels={crops:cropPanel,stand:standPanel,barn:barnPanel,arrival:arrivalPanel,event:eventsPanel,house:housePanel,'orchard-land':orchardLandPanel,...Object.fromEntries(TREE_IDS.map(id=>[id,treePanel])),...Object.fromEntries(Object.keys(ANIMALS).map(id=>[id,animalPanel])),...Object.fromEntries(Object.keys(FACILITIES).map(id=>[id,facilityPanel]))};
 function renderPanel(){
  if(!state||!area)return;
  text('panel-title',area==='crops'?'Bed '+(selected+1):byArea[area]);
@@ -207,6 +220,7 @@ function tick(){
   if(status!==lastEvent)renderPanel();
   else if(status==='open')text('event-time',eventTime()+' left');
  }
+ if(dialog.open&&TREES[area]){const p=treePhase(state.orchard.trees[area],area,time()),el=$('tree-time'),b=$('panel-body').querySelector('[data-action=harvest-tree]');if(el&&b){el.textContent=p.stage==='ready'?'Ready to harvest':when(p.left)+' until harvest';b.disabled=p.stage!=='ready';}}
  if(dialog.open&&(ANIMALS[area]||FACILITIES[area])){const a=state.animals[area]||state.facilities[area],p=jobPhase(a.job,time()),el=$('job-time');if(el&&a.job){const collect=$('panel-body').querySelector('[data-action^=collect]');if(p.stage==='ready'&&collect?.disabled)renderPanel();else if(p.stage==='working')el.textContent=when(p.left)+' until ready';}}
 }
 function recover(message){
@@ -235,7 +249,7 @@ $('restore').addEventListener('change',async e=>{
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||b.disabled)return;
  if(b.dataset.destination){travel(b.dataset.destination);return;}
- if(b.dataset.area){areaTo(b.dataset.area,b);return;}
+ if(b.dataset.area){const id=b.dataset.area;if(state&&TREES[id]&&treePhase(state.orchard.trees[id],id,time()).stage==='ready')act({type:'harvest-tree',id});else areaTo(id,b);return;}
  const {action,id,index,q}=b.dataset;if(!action)return;
  if(action==='close'){closePanel();return;}
  if(action==='import'){$('restore').click();return;}
@@ -249,7 +263,7 @@ document.addEventListener('click',e=>{
  if(action==='sell'||action==='give'){act({type:action,id,quantity:Number(q),eventSerial:Number(b.dataset.event)});return;}
  if(action==='choose-legacy-event'){const serial=Number(b.dataset.event);if(state.board.active.length===2&&state.board.active.some(x=>x.serial===serial)){legacyChoice=serial;tell('');renderPanel();}return;}
  if(action==='start-event'||action==='pass-event'){act({type:action,eventSerial:Number(b.dataset.event)});return;}
- if(['upgrade-garden','buy-animal','upgrade-animal','expand-animal','buy-facility','upgrade-facility','expand-facility','feed','collect-animal','produce','collect-product'].includes(action)){act({type:action,id,recipe:b.dataset.recipe,quantity:q===undefined?undefined:Number(q)});return;}
+ if(['buy-orchard','plant-tree','harvest-tree','upgrade-garden','buy-animal','upgrade-animal','expand-animal','buy-facility','upgrade-facility','expand-facility','feed','collect-animal','produce','collect-product'].includes(action)){act({type:action,id,recipe:b.dataset.recipe,quantity:q===undefined?undefined:Number(q)});return;}
  if(action==='export'){exportFile();return;}
  if(action==='update'){checkUpdate();return;}
 });

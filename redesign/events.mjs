@@ -1,3 +1,4 @@
+import {TREES} from './orchard.mjs';
 // R02c authored event catalog and bounded rotation. No gameplay clock or storage of its own.
 import {ANIMALS,FACILITIES,RECIPES,BREAKFAST} from './production.mjs';
 const DAY=86400000;
@@ -34,7 +35,11 @@ const catalog=[
  ['supper','Community Supper',2,'juliette','The whole village is sharing supper. We’ll need a selection of prepared dishes.',[
   {bread:4,cheese:3,fritters:2},{pie:3,'strawberry-smoothie':2,bread:2},{fritters:3,eggs:6,'dragonfruit-smoothie':2},{cheese:3,pie:2,squash:6},{bread:3,'strawberry-smoothie':3,cheese:2}]],
  ['gala','Harvest Jubilee',2,'keiko','The village celebration needs food, drinks and beautiful handmade decorations.',[
-  {scarf:2,pie:2,'strawberry-smoothie':2},{yarn:4,cheese:3,bread:3},{scarf:2,fritters:2,dragonfruit:4},{yarn:3,'dragonfruit-smoothie':3,pie:2},{scarf:1,cheese:3,'strawberry-smoothie':3,eggs:4}]]
+  {scarf:2,pie:2,'strawberry-smoothie':2},{yarn:4,cheese:3,bread:3},{scarf:2,fritters:2,dragonfruit:4},{yarn:3,'dragonfruit-smoothie':3,pie:2},{scarf:1,cheese:3,'strawberry-smoothie':3,eggs:4}]],
+ ['orchard-open','Orchard Open House',0,'felix','The neighbors would love to sample the orchard harvest.',[
+  {apple:6,wheat:3},{peach:6,strawberry:3},{lemon:6,chard:3},{cherry:6,almond:4},{mango:4,apple:3}]],
+ ['orchard-festival','Orchard Fruit Festival',1,'juliette','Let’s prepare fresh orchard treats for our village festival.',[
+  {'apple-pie':2,apple:3,bread:2},{'peach-preserves':2,peach:3,lemonade:2},{lemonade:3,'mango-smoothie':2},{'cherry-pie':2,cherry:3,bread:2},{'almond-pastries':2,almond:4,'mango-smoothie':1}]]
 ];
 export const TYPES=Object.freeze(catalog.map(([type,name,tier,host,line])=>Object.freeze({type,name,tier,host,line})));
 export const EVENTS=Object.freeze(Object.fromEntries(catalog.flatMap(([type,name,tier,host,line,variants])=>variants.map((needs,index)=>{
@@ -51,6 +56,7 @@ export const makeEvent=(offer,now)=>({id:offer.id,serial:offer.serial,start:now,
 const producer=Object.fromEntries(Object.entries(ANIMALS).map(([id,d])=>[d.goods,id]));
 export function canSupply(s,id,chain=[]){
  if(chain.includes(id))return false;
+ if(own(TREES,id))return !!s.orchard?.owned&&!!s.orchard.trees[id];
  if(own(producer,id)){const a=producer[id];return s.animals[a].level>0&&canSupply(s,ANIMALS[a].feed,[...chain,id]);}
  if(own(RECIPES,id)){const r=RECIPES[id];return s.facilities[r.facility].level>0&&Object.keys(r.needs).every(k=>canSupply(s,k,[...chain,id]));}
  return own(s.inventory,id);

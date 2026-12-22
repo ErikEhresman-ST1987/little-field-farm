@@ -1,3 +1,4 @@
+import {ORCHARD_RECIPES} from './orchard.mjs';
 // Content definitions for the livestock and production expansion. All quantities
 // and actions are validated by model.mjs; scene navigation is presentation only.
 export const ANIMALS={
@@ -10,7 +11,7 @@ export const FACILITIES={
  creamery:{name:'Creamery & smoothies',cost:50,upgrade:65,expansion:350},
  textile:{name:'Textile workshop',cost:40,upgrade:50,expansion:300}
 };
-export const RECIPES={
+export const LEGACY_RECIPES={
  bread:{name:'Farm bread',facility:'bakery',needs:{wheat:3},seconds:60,price:23,usage:'Breakfasts & market'},
  pie:{name:'Strawberry pie',facility:'bakery',needs:{wheat:2,strawberry:3,eggs:1,milk:1},seconds:120,price:55,usage:'Special orders & market'},
  cheese:{name:'Farmhouse cheese',facility:'creamery',needs:{milk:2},seconds:60,price:28,usage:'Cooking & market'},
@@ -20,6 +21,7 @@ export const RECIPES={
  yarn:{name:'Wool yarn',facility:'textile',needs:{wool:2},seconds:45,price:28,usage:'Textile ingredients'},
  scarf:{name:'Knitted scarf',facility:'textile',needs:{yarn:2},seconds:90,price:72,usage:'Gifts & market'}
 };
+export const RECIPES={...LEGACY_RECIPES,...ORCHARD_RECIPES};
 export const GOODS={
  eggs:{name:'Eggs',price:7,usage:'Bakery & breakfast'},
  milk:{name:'Milk',price:9,usage:'Creamery, smoothies & bakery'},
