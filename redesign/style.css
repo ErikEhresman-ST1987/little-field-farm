@@ -64,3 +64,6 @@ body[data-suspended=true] .orchard-canopy{animation-play-state:paused}
 .request-order .friendship-heading>strong:last-child{color:#426b43;white-space:nowrap}
 .request-order .button-row{margin-bottom:4px}
 @media(max-width:600px){.request-status{font-size:10px}.friendship,.request-order{padding:9px}.neighbor-grid .resident{min-height:72px}.neighbor-grid .resident>span{overflow-wrap:anywhere}.request-order .button-row>button{flex:1}}
+
+.adventure{margin-block:1rem;border-color:#a98b56;background:#f7efda;}
+.adventure h3{font-size:1.1rem;margin:.25rem 0;}

@@ -1,3 +1,4 @@
+import {itemUnlocked,completedAdventure} from './opportunities.mjs';
 import {TREES} from './orchard.mjs';
 // R02c authored event catalog and bounded rotation. No gameplay clock or storage of its own.
 import {ANIMALS,FACILITIES,RECIPES,BREAKFAST} from './production.mjs';
@@ -39,7 +40,9 @@ const catalog=[
  ['orchard-open','Orchard Open House',0,'felix','The neighbors would love to sample the orchard harvest.',[
   {apple:6,wheat:3},{peach:6,strawberry:3},{lemon:6,chard:3},{cherry:6,almond:4},{mango:4,apple:3}]],
  ['orchard-festival','Orchard Fruit Festival',1,'juliette','Let’s prepare fresh orchard treats for our village festival.',[
-  {'apple-pie':2,apple:3,bread:2},{'peach-preserves':2,peach:3,lemonade:2},{lemonade:3,'mango-smoothie':2},{'cherry-pie':2,cherry:3,bread:2},{'almond-pastries':2,almond:4,'mango-smoothie':1}]]
+  {'apple-pie':2,apple:3,bread:2},{'peach-preserves':2,peach:3,lemonade:2},{lemonade:3,'mango-smoothie':2},{'cherry-pie':2,cherry:3,bread:2},{'almond-pastries':2,almond:4,'mango-smoothie':1}]],
+ ['community-picnic','Community Picnic',0,'andy','The neighbors are looking forward to another picnic.',[
+  {strawberry:8,apple:4,eggs:4},{bread:4,cheese:3},{lemonade:4,apple:6},{bread:3,strawberry:6,eggs:4},{cheese:3,lemonade:3,bread:2}]]
 ];
 export const TYPES=Object.freeze(catalog.map(([type,name,tier,host,line])=>Object.freeze({type,name,tier,host,line})));
 export const EVENTS=Object.freeze(Object.fromEntries(catalog.flatMap(([type,name,tier,host,line,variants])=>variants.map((needs,index)=>{
@@ -55,13 +58,13 @@ export const status=(e,now)=>!e?'available':e.complete?'complete':now>=e.end?'en
 export const makeEvent=(offer,now)=>({id:offer.id,serial:offer.serial,start:now,end:now+EVENTS[offer.id].days*DAY,given:Object.fromEntries(Object.keys(EVENTS[offer.id].needs).map(id=>[id,0])),mid:false,complete:false});
 const producer=Object.fromEntries(Object.entries(ANIMALS).map(([id,d])=>[d.goods,id]));
 export function canSupply(s,id,chain=[]){
- if(chain.includes(id))return false;
+ if(chain.includes(id)||!itemUnlocked(s,id))return false;
  if(own(TREES,id))return !!s.orchard?.owned&&!!s.orchard.trees[id];
  if(own(producer,id)){const a=producer[id];return s.animals[a].level>0&&canSupply(s,ANIMALS[a].feed,[...chain,id]);}
  if(own(RECIPES,id)){const r=RECIPES[id];return s.facilities[r.facility].level>0&&Object.keys(r.needs).every(k=>canSupply(s,k,[...chain,id]));}
  return own(s.inventory,id);
 }
-export const eligible=(s,def)=>def.id!==WELCOME.id&&Object.keys(def.needs).every(id=>canSupply(s,id));
+export const eligible=(s,def)=>def.id!==WELCOME.id&&(def.type!=='community-picnic'||completedAdventure(s,'andy'))&&Object.keys(def.needs).every(id=>canSupply(s,id));
 export const emptyBoard=()=>({active:[],offer:null,history:[],completed:0,expired:0,serial:0,seen:{},recent:[]});
 function issue(board,id){
  const serial=++board.serial;

@@ -1,3 +1,4 @@
+import {SPECIAL_RECIPES} from './opportunities.mjs';
 import {ORCHARD_RECIPES} from './orchard.mjs';
 // Content definitions for the livestock and production expansion. All quantities
 // and actions are validated by model.mjs; scene navigation is presentation only.
@@ -21,7 +22,8 @@ export const LEGACY_RECIPES={
  yarn:{name:'Wool yarn',facility:'textile',needs:{wool:2},seconds:45,price:28,usage:'Textile ingredients'},
  scarf:{name:'Knitted scarf',facility:'textile',needs:{yarn:2},seconds:90,price:72,usage:'Gifts & market'}
 };
-export const RECIPES={...LEGACY_RECIPES,...ORCHARD_RECIPES};
+export const R04_RECIPES={...LEGACY_RECIPES,...ORCHARD_RECIPES};
+export const RECIPES={...R04_RECIPES,...SPECIAL_RECIPES};
 export const GOODS={
  eggs:{name:'Eggs',price:7,usage:'Bakery & breakfast'},
  milk:{name:'Milk',price:9,usage:'Creamery, smoothies & bakery'},

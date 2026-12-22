@@ -18,7 +18,7 @@ function finish(s,t=T){
  assert.equal(eventStatus(s,t),'complete');return s;
 }
 test('12 distinct event types, 60 authored requests, three complexity tiers, known goods and viable full-farm chains',()=>{
- const types=TYPES.filter(d=>!d.type.startsWith('orchard-'));const defs=Object.values(EVENTS).filter(d=>!d.type.startsWith('orchard-'));assert.equal(types.length,12);assert.equal(defs.length,60);assert.deepEqual([...new Set(defs.map(d=>d.tier))],[0,1,2]);
+ const types=TYPES.filter(d=>!d.type.startsWith('orchard-')&&d.type!=='community-picnic');const defs=Object.values(EVENTS).filter(d=>!d.type.startsWith('orchard-')&&d.type!=='community-picnic');assert.equal(types.length,12);assert.equal(defs.length,60);assert.deepEqual([...new Set(defs.map(d=>d.tier))],[0,1,2]);
  const s=mature();
  for(const type of types){
   const options=defs.filter(d=>d.type===type.type);
@@ -77,7 +77,7 @@ function oldV2(){
 }
 test('v2 migration preserves overlapping active events, jobs, rewards, inventory and original timestamps; no new event until both settle',()=>{
  const old=oldV2();old.animals.cow.job={start:T,finish:T+90000};old.facilities.bakery.job={start:T,finish:T+60000,product:'bread'};old.visits=['juliette'];old.harvested=22;old.sold=10;
- let s=migrate(old);assert.equal(s.version,6);for(const k of ['coins','inventory','beds','animals','visits','harvested','sold'])assert.deepEqual(k==='inventory'?Object.fromEntries(legacyItemIds.map(id=>[id,s.inventory[id]])):s[k],old[k]);
+ let s=migrate(old);assert.equal(s.version,7);for(const k of ['coins','inventory','beds','animals','visits','harvested','sold'])assert.deepEqual(k==='inventory'?Object.fromEntries(legacyItemIds.map(id=>[id,s.inventory[id]])):s[k],old[k]);
  assert.deepEqual(s.facilities,{...old.facilities,bakery:{...old.facilities.bakery,job:{...old.facilities.bakery.job,quantity:1}}});
  assert.equal(s.board.active.length,2);assert.deepEqual(s.board.active[0],{...old.event,serial:1});assert.deepEqual(s.board.active[1],{...old.breakfast,serial:2});assert.equal(s.board.offer,null);
  const both=structuredClone(s);both.inventory['strawberry-smoothie']=1;const partial=act(both,{type:'give',eventSerial:2,id:'strawberry-smoothie',quantity:1});assert.equal(currentEvent(partial,2).given['strawberry-smoothie'],1);assert.equal(eventStatus(partial,T,2),'open');

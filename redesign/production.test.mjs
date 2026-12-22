@@ -7,14 +7,14 @@ const act=(s,a,t=T)=>{const r=transition(s,a,t);assert.ok(r.ok,r.message);return
 const deny=(s,a,t=T)=>{const before=JSON.stringify(s),r=transition(s,a,t);assert.equal(r.ok,false,r.message);assert.equal(JSON.stringify(s),before);assert.equal(r.state,s);};
 function oldSave(){
  const s=fresh(T);delete s.animals;delete s.facilities;delete s.board;s.version=1;s.event={id:EVENT.id,start:T,end:T+EVENT.days*86400000,given:{...EVENT.needs},mid:true,complete:true};
- s.inventory=Object.fromEntries(Object.keys(CROPS).map(id=>[id,3]));s.coins=260;s.harvested=30;s.sold=8;s.visits=['juliette'];
+ s.inventory=Object.fromEntries(Object.keys(CROPS).filter(id=>id!=='passionfruit').map(id=>[id,3]));s.coins=260;s.harvested=30;s.sold=8;s.visits=['juliette'];
  s.event.given={...EVENT.needs};s.event.complete=s.event.mid=true;
  return s;
 }
 test('real v1 shape migrates without reward, inventory, event or bed loss; backups compatible',()=>{
- const old=oldSave(),next=migrate(old);assert.equal(next.version,6);
+ const old=oldSave(),next=migrate(old);assert.equal(next.version,7);
  for(const k of ['coins','beds','visits','harvested','sold'])assert.deepEqual(next[k],old[k]);
- for(const k of Object.keys(CROPS))assert.equal(next.inventory[k],old.inventory[k]);
+ for(const k of Object.keys(CROPS).filter(id=>id!=='passionfruit'))assert.equal(next.inventory[k],old.inventory[k]);
  assert.equal(next.inventory.eggs,0);assert.deepEqual(next.board.active[0],{...old.event,serial:1});assert.equal(next.board.offer,null);assert.equal(next.animals.chicken.level,1);assert.equal(next.animals.cow.level,0);
  assert.deepEqual(restore({app:'little-field-farm-redesign',format:1,data:old}),next);
  let raw=JSON.stringify(old),writes=0;const store={getItem:()=>raw,setItem:(k,v)=>{assert.equal(k,KEY);raw=v;writes++;}};

@@ -12,7 +12,7 @@ function mature(){let s=fresh(T);s.coins=10000;for(const id of ['cow','sheep'])s
 test('four independent initial offers, 56 authored orders, known items, all tiers accessible without expansion',()=>{
  const s=fresh(T);assert.equal(Object.keys(s.neighbors).length,4);
  for(const id of NEIGHBOR_IDS){
-  assert.equal(Object.keys(REQUESTS[id]).length,14);
+  assert.equal(Object.values(REQUESTS[id]).filter(d=>!d.adventure).length,14);
   for(const d of Object.values(REQUESTS[id])){for(const [k,q] of Object.entries(d.needs)){assert.ok(ITEMS[k]);assert.ok(Number.isInteger(q)&&q>0);}assert.ok(requestReward(d,ITEMS)>Object.entries(d.needs).reduce((n,[k,q])=>n+ITEMS[k].price*q,0));}
   assert.equal(s.neighbors[id].serial,1);assert.equal(s.neighbors[id].completed,0);assert.ok(requestEligible(s,currentRequest(s,id),0));
   for(const count of [0,5,15,30,60])assert.ok(Object.values(REQUESTS[id]).some(d=>d.at===count&&requestEligible(s,d,count)),id+':'+count);
@@ -60,8 +60,8 @@ test('actual orchard harvest supplies Juliette and existing recipes remain avail
  assert.ok(requestReady(s,id));s=command(s,id,'deliver-request',T+365000);assert.equal(s.inventory.apple,2);assert.equal(s.inventory.wheat,1);assert.equal(s.inventory.eggs,1);
 });
 test('schema 5 migration preserves exact farm and current event/jobs/trees/visits, initializes relationships, protects corrupt and quota-failed state',()=>{
- let old=mature();old=act(old,{type:'start-event',eventSerial:currentEvent(old).serial});old=act(old,{type:'visit',id:'felix'});old.inventory.wheat=3;old=act(old,{type:'produce',id:'bakery',recipe:'bread'},T);old.version=5;delete old.neighbors;const s=migrate(old);
- assert.equal(s.version,6);for(const k of Object.keys(old).filter(k=>k!=='version'))assert.deepEqual(s[k],old[k],k);assert.equal(s.neighbors.felix.completed,0);
+ let old=mature();old=act(old,{type:'start-event',eventSerial:currentEvent(old).serial});old=act(old,{type:'visit',id:'felix'});old.inventory.wheat=3;old=act(old,{type:'produce',id:'bakery',recipe:'bread'},T);old.version=5;delete old.neighbors;delete old.opportunities;old.inventory=Object.fromEntries(Object.entries(old.inventory).filter(([id])=>!['passionfruit','passionfruit-smoothie','orchard-crumble','peach-tart'].includes(id)));const s=migrate(old);
+ assert.equal(s.version,7);for(const k of Object.keys(old).filter(k=>k!=='version'))assert.deepEqual(k==='inventory'?Object.fromEntries(Object.keys(old.inventory).map(id=>[id,s.inventory[id]])):s[k],old[k],k);assert.equal(s.neighbors.felix.completed,0);
  assert.deepEqual(restore({app:'little-field-farm-redesign',format:1,data:old}),s);
  for(const edit of [n=>n.juliette.completed=8,n=>n.juliette.offer='unknown',n=>n.juliette.seen['supper-greens']=0,n=>n.andy.serial=0,n=>n.felix.delivered='yes',n=>delete n.keiko]){
   const bad=structuredClone(s);edit(bad.neighbors);assert.throws(()=>validate(bad));

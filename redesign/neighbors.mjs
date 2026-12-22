@@ -1,3 +1,4 @@
+import {completedAdventure} from './opportunities.mjs';
 // Persistent personal orders. Existing farm state owns all inventory, rewards and storage.
 import {canSupply} from './events.mjs';
 export const NEIGHBOR_IDS=['juliette','andy','keiko','felix'];
@@ -73,11 +74,29 @@ const catalog={
  ['specialty-shelf',60,'Specialty shelf','I’d love a display of your specialty orchard goods.',{'almond-pastries':2,'peach-preserves':2,'cherry-pie':1}],
  ]
 };
-export const REQUESTS=Object.fromEntries(NEIGHBOR_IDS.map(id=>[id,Object.fromEntries(catalog[id].map(([key,at,title,line,needs])=>[key,{id:key,at,title,line,needs}]))]));
+const specialCatalog={
+ juliette:[
+ ['crumble-menu',5,'Orchard crumble menu','Our guests loved the crumble.',{'orchard-crumble':2}],
+ ['tart-counter',5,'Peach tart counter','Let’s fill the dessert counter.',{'peach-tart':2}],
+ ['dessert-selection',5,'Dessert selection','A little of each specialty would be wonderful.',{'orchard-crumble':1,'peach-tart':1}]],
+ andy:[
+ ['picnic-baskets',5,'Picnic baskets','The volunteers want another picnic.',{apple:4,strawberry:4}],
+ ['picnic-table',5,'Picnic table','Could we set out bread and cheese?',{bread:2,cheese:2}],
+ ['picnic-drinks',5,'Picnic refreshments','Let’s bring some cold lemonade.',{lemonade:3,eggs:3}]],
+ keiko:[
+ ['passion-lesson',5,'Passion fruit lesson','The class would love more fruit.',{passionfruit:4}],
+ ['passion-tasting',5,'Tropical tasting','Let’s share our new smoothie.',{'passionfruit-smoothie':2}],
+ ['passion-basket',5,'Discovery basket','A colorful basket for the class!',{passionfruit:3,dragonfruit:2,strawberry:3}]],
+ felix:[
+ ['partnership-shelf',5,'Partnership shelf','Our specialty shelf needs replenishing.',{'peach-preserves':2,cheese:2}],
+ ['partnership-bakery',5,'Partnership bakery','Fresh baked goods for regular customers.',{bread:2,'almond-pastries':1}],
+ ['partnership-textiles',5,'Partnership textiles','Our customers love your textiles.',{scarf:1,yarn:2}]]
+};
+export const REQUESTS=Object.fromEntries(NEIGHBOR_IDS.map(id=>[id,Object.fromEntries([...catalog[id],...specialCatalog[id]].map(([key,at,title,line,needs])=>[key,{id:key,at,title,line,needs,...(specialCatalog[id].some(row=>row[0]===key)?{adventure:id}:{})}]))]));
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const rec=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
 const int=(n,min=0,max=1e9)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
-export const requestEligible=(s,def,count)=>!!def&&count>=def.at&&Object.keys(def.needs).every(k=>canSupply(s,k));
+export const requestEligible=(s,def,count)=>!!def&&count>=def.at&&(!def.adventure||completedAdventure(s,def.adventure))&&Object.keys(def.needs).every(k=>canSupply(s,k));
 export function currentRequest(s,id){return REQUESTS[id]?.[s.neighbors[id]?.offer];}
 export function requestReady(s,id){const n=s.neighbors[id],d=currentRequest(s,id);return !!d&&!n.delivered&&Object.entries(d.needs).every(([k,q])=>s.inventory[k]>=q);}
 export function requestReward(def,items){const value=Object.entries(def.needs).reduce((n,[k,q])=>n+items[k].price*q,0);return value+Math.ceil(value*.15)+3;}
