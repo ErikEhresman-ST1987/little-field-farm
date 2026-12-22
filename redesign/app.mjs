@@ -1,7 +1,7 @@
-import {KEY,CROPS,ITEMS,itemIds,EVENTS,currentEvent,RESIDENTS,eventsWon,ids,openStore,transition,phase,eventStatus,contributed,total,backup,restore,fresh} from './model.mjs';
+import {KEY,CROPS,ITEMS,itemIds,EVENTS,currentEvent,RESIDENTS,eventsWon,ids,openStore,transition,phase,eventStatus,contributed,total,backup,restore,fresh,cropYield,GARDEN_UPGRADE_COST} from './model.mjs';
 import {landscape,SCENES,plotArt,itemArt,portrait} from './art.mjs';
 import {ZONES,canTravel,zoneLandscape} from './zones.mjs';
-import {ANIMALS,FACILITIES,RECIPES,jobPhase} from './production.mjs';
+import {ANIMALS,FACILITIES,RECIPES,jobPhase,animalYield,recipeSeconds,batchCapacity} from './production.mjs';
 import {LEVELS} from './events.mjs';
 const $=id=>document.getElementById(id);
 const byArea={crops:'Kitchen garden',stand:'Farm stand',barn:'Storage barn',arrival:'Arrival & neighbors',event:'Event board',house:'Farmhouse',...Object.fromEntries(Object.entries({...ANIMALS,...FACILITIES}).map(([id,d])=>[id,d.name]))};
@@ -116,8 +116,8 @@ function updatePlots(){
 function cropPanel(){
  const b=state.beds[selected],p=phase(b,time());
  let controls;
- if(!b)controls=`<div class="status-strip"><strong>Plant bed ${selected+1}</strong><span>Choose a seed</span></div><div class="seed-grid">${ids.map(id=>{const c=CROPS[id];return `<button class="seed" data-action="plant" data-id="${id}" ${state.coins<c.cost?'disabled':''}>${itemArt(id)}<span><strong>${c.name}</strong><span class="sub">${c.cost} coins · ${when(c.seconds)} · yields ${c.yield}</span><span class="sub">${c.usage}</span></span></button>`;}).join('')}</div>`;
- else controls=`<div class="status-strip"><div><strong>${CROPS[b.crop].name} · Bed ${selected+1}</strong><span class="sub" id="selected-time">${p.stage===3?'Ready to harvest':when(p.left)+' until harvest'}</span></div>${button('Harvest '+CROPS[b.crop].yield,'harvest','', 'primary',p.stage!==3)}</div>`;
+ if(!b)controls=`<div class="status-strip"><strong>Plant bed ${selected+1}</strong><span>Choose a seed</span></div><div class="seed-grid">${ids.map(id=>{const c=CROPS[id];return `<button class="seed" data-action="plant" data-id="${id}" ${state.coins<c.cost?'disabled':''}>${itemArt(id)}<span><strong>${c.name}</strong><span class="sub">${c.cost} coins · ${when(c.seconds)} · yields ${cropYield(state,id)}</span><span class="sub">${c.usage}</span></span></button>`;}).join('')}</div>`;
+ else controls=`<div class="status-strip"><div><strong>${CROPS[b.crop].name} · Bed ${selected+1}</strong><span class="sub" id="selected-time">${p.stage===3?'Ready to harvest':when(p.left)+' until harvest'}</span></div>${button('Harvest '+cropYield(state,b.crop),'harvest','', 'primary',p.stage!==3)}</div>`;
  return controls;
 }
 function stockRows(selling){
@@ -163,22 +163,27 @@ function eventsPanel(){
  return intro+title+progress+rewards+rows+controls+eventHistory();
 }
 function animalPanel(){
- const d=ANIMALS[area],a=state.animals[area],p=jobPhase(a.job,time()),q=d.yield+Math.max(0,a.level-1);
+ const d=ANIMALS[area],a=state.animals[area],p=jobPhase(a.job,time()),q=animalYield(d,a.level);
  if(!a.level)return `<p>Welcome ${d.name.toLowerCase()} to the pasture and turn ${ITEMS[d.feed].name.toLowerCase()} into ${ITEMS[d.goods].name.toLowerCase()}.</p>${button('Welcome '+d.name.toLowerCase()+' · '+d.cost+' coins','buy-animal',`data-id="${area}"`,'primary',state.coins<d.cost)}`;
- return `<div class="status-strip"><div><strong>${q} ${ITEMS[d.goods].name.toLowerCase()} per feeding</strong><span class="sub" id="job-time">${p.stage==='working'?when(p.left)+' until ready':p.stage==='ready'?'Ready to collect':'Ready to feed'}</span></div>${p.stage==='idle'?button('Feed 1 '+ITEMS[d.feed].name,'feed',`data-id="${area}"`,'primary',state.inventory[d.feed]<1):button('Collect '+q,'collect-animal',`data-id="${area}"`,'primary',p.stage!=='ready')}</div><p>${state.inventory[d.feed]} ${ITEMS[d.feed].name.toLowerCase()} in barn. One feeding produces goods in ${when(d.seconds)}; no feeding penalties.</p><p>${state.inventory[d.goods]} ${ITEMS[d.goods].name.toLowerCase()} stored.</p>${a.level===1?button('Improve shelter · '+d.upgrade+' coins','upgrade-animal',`data-id="${area}"`,'outline',!!a.job||state.coins<d.upgrade)+'<p>Improvement yields one extra item each feeding.</p>':'<p>Shelter improved · +1 item per feeding.</p>'}`;
+ return `<div class="status-strip"><div><strong>${q} ${ITEMS[d.goods].name.toLowerCase()} per feeding</strong><span class="sub" id="job-time">${p.stage==='working'?when(p.left)+' until ready':p.stage==='ready'?'Ready to collect':'Ready to feed'}</span></div>${p.stage==='idle'?button('Feed 1 '+ITEMS[d.feed].name,'feed',`data-id="${area}"`,'primary',state.inventory[d.feed]<1):button('Collect '+q,'collect-animal',`data-id="${area}"`,'primary',p.stage!=='ready')}</div><p>${state.inventory[d.feed]} ${ITEMS[d.feed].name.toLowerCase()} in barn. One feeding produces goods in ${when(d.seconds)}; no feeding penalties.</p><p>${state.inventory[d.goods]} ${ITEMS[d.goods].name.toLowerCase()} stored.</p>${a.level===1?button('Improve shelter · '+d.upgrade+' coins','upgrade-animal',`data-id="${area}"`,'outline',!!a.job||state.coins<d.upgrade)+'<p>Improvement yields one extra item each feeding.</p>':a.level===2?button('Expand shelter · '+d.expansion+' coins','expand-animal',`data-id="${area}"`,'outline',!!a.job||state.coins<d.expansion)+'<p>Produces 4 items per feeding, with the same feed and time.</p>':'<p>Shelter expanded · 4 items per feeding.</p>'}`;
 }
 function facilityPanel(){
- const f=FACILITIES[area],a=state.facilities[area],p=jobPhase(a.job,time());
+ const f=FACILITIES[area],a=state.facilities[area],p=jobPhase(a.job,time()),capacity=batchCapacity(a.level);
  if(!a.level)return `<p>Open this workshop to turn farm ingredients into valuable goods.</p>${button('Open workshop · '+f.cost+' coins','buy-facility',`data-id="${area}"`,'primary',state.coins<f.cost)}`;
- const active=a.job?`<div class="status-strip">${itemArt(a.job.product)}<div><strong>${ITEMS[a.job.product].name}</strong><span class="sub" id="job-time">${p.stage==='ready'?'Ready to collect':when(p.left)+' until ready'}</span></div>${button('Collect','collect-product',`data-id="${area}"`,'primary',p.stage!=='ready')}</div>`:'<p>Choose a recipe. Ingredients come from the shared barn.</p>';
+ const active=a.job?`<div class="status-strip">${itemArt(a.job.product)}<div><strong>${a.job.quantity} × ${ITEMS[a.job.product].name}</strong><span class="sub" id="job-time">${p.stage==='ready'?'Ready to collect':when(p.left)+' until ready'}</span></div>${button('Collect '+a.job.quantity,'collect-product',`data-id="${area}"`,'primary',p.stage!=='ready')}</div>`:'<p>Choose a recipe. Ingredients come from the shared barn.</p>';
  const list=Object.entries(RECIPES).filter(([id,r])=>r.facility===area).map(([id,r])=>{
-  const enough=Object.entries(r.needs).every(([k,n])=>state.inventory[k]>=n);
-  return `<div class="rowline">${itemArt(id)}<div><strong>${r.name}</strong><span class="sub">${Object.entries(r.needs).map(([k,n])=>ITEMS[k].name+' '+state.inventory[k]+'/'+n).join(' · ')}</span><span class="sub">${when(Math.ceil(r.seconds*(a.level===2?.75:1)))} · sells for ${r.price} coins</span></div>${button('Make','produce',`data-id="${area}" data-recipe="${id}"`,'primary',!!a.job||!enough)}</div>`;
+  const enough=q=>Object.entries(r.needs).every(([k,n])=>state.inventory[k]>=n*q);
+  const requirements=q=>Object.entries(r.needs).map(([k,n])=>ITEMS[k].name+' '+state.inventory[k]+'/'+n*q).join(' · ');
+  const attrs=`data-id="${area}" data-recipe="${id}"`;
+  const controls=button(capacity===2?'Make 1':'Make','produce',attrs+' data-q="1"','primary',!!a.job||!enough(1))+(capacity===2?button('Make 2','produce',attrs+' data-q="2"','outline',!!a.job||!enough(2)):'');
+  return `<div class="rowline">${itemArt(id)}<div><strong>${r.name}</strong><span class="sub">${capacity===2?'1 batch: ':''}${requirements(1)}</span>${capacity===2?`<span class="sub">2 batches: ${requirements(2)}</span>`:''}<span class="sub">${when(recipeSeconds(r,a.level))} · sells for ${r.price} coins each</span></div><div class="actions">${controls}</div></div>`;
  }).join('');
- return active+'<div class="recipe-list">'+list+'</div>'+(a.level===1?button('Improve equipment · '+f.upgrade+' coins','upgrade-facility',`data-id="${area}"`,'outline',!!a.job||state.coins<f.upgrade)+'<p>25% shorter production times.</p>':'<p>Improved equipment · faster recipes.</p>');
+ const upgrade=a.level===1?button('Improve equipment · '+f.upgrade+' coins','upgrade-facility',`data-id="${area}"`,'outline',!!a.job||state.coins<f.upgrade)+'<p>25% shorter production times.</p>':a.level===2?button('Expand equipment · '+f.expansion+' coins','expand-facility',`data-id="${area}"`,'outline',!!a.job||state.coins<f.expansion)+'<p>Make 1 or 2 batches at once, using ingredients for each batch.</p>':'<p>Expanded equipment · 2 batches in the same improved production time.</p>';
+ return active+'<div class="recipe-list">'+list+'</div>'+upgrade;
 }
 function housePanel(){
  return `<div class="dialogue">${portrait('gramps')}<div><strong>Gramps</strong><p>${RESIDENTS.gramps.line}</p></div></div><div class="house-summary"><div class="stat"><span class="sub">Harvested</span><strong>${state.harvested}</strong></div><div class="stat"><span class="sub">Sold</span><strong>${state.sold}</strong></div><div class="stat"><span class="sub">Events won</span><strong>${eventsWon(state)}</strong></div></div>
+ <div class="status-strip"><div><strong>Garden tools</strong><span class="sub">${state.gardenImproved?'Improved · +1 item per harvest':'Improve for +1 item from every harvest.'}</span></div>${state.gardenImproved?'':button('Improve · '+GARDEN_UPGRADE_COST+' coins','upgrade-garden','','outline',state.coins<GARDEN_UPGRADE_COST)}</div>
  <p>Your farm is saved automatically on this device. Keep a JSON backup if you want to move it or recover your progress.</p><div class="button-row">${button('Save backup','export')}${button('Restore backup','import','','outline')}${button('Check for updates','update','','outline')}</div>`;
 }
 const panels={crops:cropPanel,stand:standPanel,barn:barnPanel,arrival:arrivalPanel,event:eventsPanel,house:housePanel,...Object.fromEntries(Object.keys(ANIMALS).map(id=>[id,animalPanel])),...Object.fromEntries(Object.keys(FACILITIES).map(id=>[id,facilityPanel]))};
@@ -244,7 +249,7 @@ document.addEventListener('click',e=>{
  if(action==='sell'||action==='give'){act({type:action,id,quantity:Number(q),eventSerial:Number(b.dataset.event)});return;}
  if(action==='choose-legacy-event'){const serial=Number(b.dataset.event);if(state.board.active.length===2&&state.board.active.some(x=>x.serial===serial)){legacyChoice=serial;tell('');renderPanel();}return;}
  if(action==='start-event'||action==='pass-event'){act({type:action,eventSerial:Number(b.dataset.event)});return;}
- if(['buy-animal','upgrade-animal','buy-facility','upgrade-facility','feed','collect-animal','produce','collect-product'].includes(action)){act({type:action,id,recipe:b.dataset.recipe});return;}
+ if(['upgrade-garden','buy-animal','upgrade-animal','expand-animal','buy-facility','upgrade-facility','expand-facility','feed','collect-animal','produce','collect-product'].includes(action)){act({type:action,id,recipe:b.dataset.recipe,quantity:q===undefined?undefined:Number(q)});return;}
  if(action==='export'){exportFile();return;}
  if(action==='update'){checkUpdate();return;}
 });

@@ -1,14 +1,14 @@
 // Content definitions for the livestock and production expansion. All quantities
 // and actions are validated by model.mjs; scene navigation is presentation only.
 export const ANIMALS={
- chicken:{name:'Chickens',feed:'chard',goods:'eggs',seconds:60,yield:2,cost:0,upgrade:45},
- cow:{name:'Cows',feed:'wheat',goods:'milk',seconds:90,yield:2,cost:60,upgrade:65},
- sheep:{name:'Sheep',feed:'wheat',goods:'wool',seconds:90,yield:2,cost:45,upgrade:55}
+ chicken:{name:'Chickens',feed:'chard',goods:'eggs',seconds:60,yield:2,cost:0,upgrade:45,expansion:250},
+ cow:{name:'Cows',feed:'wheat',goods:'milk',seconds:90,yield:2,cost:60,upgrade:65,expansion:250},
+ sheep:{name:'Sheep',feed:'wheat',goods:'wool',seconds:90,yield:2,cost:45,upgrade:55,expansion:250}
 };
 export const FACILITIES={
- bakery:{name:'Farm bakery',cost:0,upgrade:60},
- creamery:{name:'Creamery & smoothies',cost:50,upgrade:65},
- textile:{name:'Textile workshop',cost:40,upgrade:50}
+ bakery:{name:'Farm bakery',cost:0,upgrade:60,expansion:350},
+ creamery:{name:'Creamery & smoothies',cost:50,upgrade:65,expansion:350},
+ textile:{name:'Textile workshop',cost:40,upgrade:50,expansion:300}
 };
 export const RECIPES={
  bread:{name:'Farm bread',facility:'bakery',needs:{wheat:3},seconds:60,price:23,usage:'Breakfasts & market'},
@@ -33,3 +33,7 @@ export function jobPhase(job,now=Date.now()){
  const left=Math.max(0,Math.ceil((job.finish-now)/1000));
  return {stage:left?'working':'ready',left};
 }
+
+export const animalYield=(def,level)=>def.yield+Math.max(0,level-1);
+export const recipeSeconds=(recipe,level)=>Math.ceil(recipe.seconds*(level>=2?.75:1));
+export const batchCapacity=level=>level===3?2:1;

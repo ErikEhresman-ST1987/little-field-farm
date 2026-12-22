@@ -1,8 +1,10 @@
-import {ANIMALS,FACILITIES,RECIPES,GOODS,BREAKFAST,freshFacilities,jobPhase} from './production.mjs';
+import {ANIMALS,FACILITIES,RECIPES,GOODS,BREAKFAST,freshFacilities,jobPhase,animalYield,recipeSeconds,batchCapacity} from './production.mjs';
 import {WELCOME,EVENTS,total,contributed,status,makeEvent,freshBoard,migrateBoard,chooseOffer,reconcile,validEvent,validateBoard,eligible,currentEvent,eventStatus,eventsWon} from './events.mjs';
 export {EVENTS,total,contributed,currentEvent,eventStatus,eventsWon};
 export const KEY='little-field-farm-redesign';
-export const VERSION=3;
+export const VERSION=4;
+export const GARDEN_UPGRADE_COST=200;
+export const cropYield=(state,id)=>CROPS[id].yield+(state.gardenImproved?1:0);
 export const CROPS={
  wheat:{name:'Wheat',cost:1,price:4,seconds:30,yield:3,usage:'Flour, bread & animal feed'},
  strawberry:{name:'Strawberries',cost:2,price:7,seconds:45,yield:3,usage:'Smoothies & preserves'},
@@ -32,35 +34,36 @@ export function fresh(now=Date.now()){
  const inventory=Object.fromEntries(itemIds.map(id=>[id,0]));
  const planted=(id)=>({crop:id,plantedAt:Math.max(1,now-CROPS[id].seconds*1000)});
  return {version:VERSION,coins:35,inventory,beds:[planted('wheat'),planted('strawberry'),null,null,null,null],
- board:freshBoard(),animals:freshFacilities(ANIMALS),facilities:freshFacilities(FACILITIES),
+ gardenImproved:false,board:freshBoard(),animals:freshFacilities(ANIMALS),facilities:freshFacilities(FACILITIES),
  visits:[],harvested:0,sold:0};
 }
-function validStations(o,defs,animal){
+function validStations(o,defs,animal,legacy=false){
  return record(o)&&Object.keys(o).length===Object.keys(defs).length&&Object.entries(defs).every(([id,d])=>{
-  const a=o[id];if(!record(a)||!int(a.level,d.cost===0?1:0,2))return false;
+  const a=o[id];if(!record(a)||!int(a.level,d.cost===0?1:0,legacy?2:3))return false;
   if(a.job===null)return true;
   const j=a.job;if(!a.level||!record(j)||!stamp(j.start)||!stamp(j.finish))return false;
-  if(animal&&own(j,"product"))return false;
+  if(animal&&(own(j,"product")||own(j,"quantity")))return false;
+  if(!animal&&(legacy?own(j,"quantity"):!int(j.quantity,1,batchCapacity(a.level))))return false;
   const r=animal?d:RECIPES[j.product];
   if(!r||(!animal&&(!own(RECIPES,j.product)||r.facility!==id)))return false;
-  const duration=(animal?d.seconds:Math.ceil(r.seconds*(a.level===2?.75:1)))*1000;
+  const duration=(animal?d.seconds:recipeSeconds(r,a.level))*1000;
   return j.finish-j.start===duration;
  });
 }
-const projectStations=o=>Object.fromEntries(Object.entries(o).map(([id,a])=>[id,{level:a.level,job:a.job?{start:a.job.start,finish:a.job.finish,...(a.job.product?{product:a.job.product}:{})}:null}]));
+const projectStations=o=>Object.fromEntries(Object.entries(o).map(([id,a])=>[id,{level:a.level,job:a.job?{start:a.job.start,finish:a.job.finish,...(a.job.product?{product:a.job.product,quantity:a.job.quantity}:{})}:null}]));
 function commonValid(s,inventoryIds){
  return record(s)&&int(s.coins)&&int(s.harvested)&&int(s.sold)&&counts(inventoryIds,s.inventory)&&Array.isArray(s.beds)&&s.beds.length===6&&
  s.beds.every(b=>b===null||(record(b)&&own(CROPS,b.crop)&&stamp(b.plantedAt)))&&
  Array.isArray(s.visits)&&s.visits.every(id=>own(RESIDENTS,id))&&new Set(s.visits).size===s.visits.length;
 }
-function validFarm(s){
- return commonValid(s,itemIds)&&validStations(s.animals,ANIMALS,true)&&validStations(s.facilities,FACILITIES,false);
+function validFarm(s,legacy=false){
+ return commonValid(s,itemIds)&&(legacy||typeof s.gardenImproved==="boolean")&&validStations(s.animals,ANIMALS,true,legacy)&&validStations(s.facilities,FACILITIES,false,legacy);
 }
 export function validate(s){
  if(!record(s)||s.version!==VERSION||!validFarm(s))throw new Error('This is not a valid Little Field Farm redesign save.');
  const board=validateBoard(s.board);
  if(board.offer&&board.offer.id!==EVENT.id&&!eligible(s,EVENTS[board.offer.id]))throw new Error('Ineligible event opportunity.');
- return {version:VERSION,coins:s.coins,inventory:Object.fromEntries(itemIds.map(id=>[id,s.inventory[id]])),beds:s.beds.map(b=>b?{crop:b.crop,plantedAt:b.plantedAt}:null),
+ return {version:VERSION,gardenImproved:s.gardenImproved,coins:s.coins,inventory:Object.fromEntries(itemIds.map(id=>[id,s.inventory[id]])),beds:s.beds.map(b=>b?{crop:b.crop,plantedAt:b.plantedAt}:null),
  board,animals:projectStations(s.animals),facilities:projectStations(s.facilities),visits:[...s.visits],harvested:s.harvested,sold:s.sold};
 }
 // Only redesign saves migrate. Validate historical shapes before projecting event records.
@@ -70,9 +73,13 @@ export function migrate(s){
   s={...s,version:2,inventory:{...Object.fromEntries(Object.keys(GOODS).map(id=>[id,0])),...s.inventory},breakfast:null,animals:freshFacilities(ANIMALS),facilities:freshFacilities(FACILITIES)};
  }
  if(s?.version===2){
-  if(!validFarm(s)||!validEvent(s.event,EVENT)||!(s.breakfast===null||validEvent(s.breakfast,BREAKFAST)))throw new Error('Invalid version 2 redesign save.');
+  if(!validFarm(s,true)||!validEvent(s.event,EVENT)||!(s.breakfast===null||validEvent(s.breakfast,BREAKFAST)))throw new Error('Invalid version 2 redesign save.');
   const {event,breakfast,...farm}=s;
-  return validate({...farm,version:VERSION,board:migrateBoard([event,breakfast])});
+  s={...farm,version:3,board:migrateBoard([event,breakfast])};
+ }
+ if(s?.version===3){
+  if(!validFarm(s,true))throw new Error('Invalid version 3 redesign save.');
+  return validate({...s,version:VERSION,gardenImproved:false,facilities:Object.fromEntries(Object.entries(s.facilities).map(([id,a])=>[id,{level:a.level,job:a.job?{...a.job,quantity:1}:null}]))});
  }
  return validate(s);
 }
@@ -95,8 +102,8 @@ export function transition(before,action,now=Date.now()){
    return success(CROPS[id].name+' planted.');
   }
   if(!b||phase(b,now).stage!==3)return reject('This crop is not ready yet.');
-  const c=CROPS[b.crop];s.inventory[b.crop]+=c.yield;s.harvested+=c.yield;s.beds[index]=null;
-  return success('Harvested '+c.yield+' '+c.name.toLowerCase()+'. Stored in the barn.');
+  const c=CROPS[b.crop],q=cropYield(s,b.crop);s.inventory[b.crop]+=q;s.harvested+=q;s.beds[index]=null;
+  return success('Harvested '+q+' '+c.name.toLowerCase()+'. Stored in the barn.');
  }
  if(type==='sell'||type==='give'){
   if(!own(ITEMS,id)||!int(action.quantity,1)||s.inventory[id]<action.quantity)return reject('Not enough goods in the barn.');
@@ -125,13 +132,18 @@ export function transition(before,action,now=Date.now()){
   }
   s.board.offer=null;chooseOffer(s);return success('A different opportunity is available.');
  }
- if(type==='buy-animal'||type==='upgrade-animal'||type==='buy-facility'||type==='upgrade-facility'){
-  const animal=type.endsWith('animal'),upgrade=type.startsWith('upgrade'),defs=animal?ANIMALS:FACILITIES,stations=animal?s.animals:s.facilities;
+ if(type==='upgrade-garden'){
+  if(s.gardenImproved)return reject('Garden tools are already improved.');
+  if(s.coins<GARDEN_UPGRADE_COST)return reject('Not enough coins for improved garden tools.');
+  s.coins-=GARDEN_UPGRADE_COST;s.gardenImproved=true;return success('Garden tools improved! Every harvest yields one extra item.');
+ }
+ if(['buy-animal','upgrade-animal','expand-animal','buy-facility','upgrade-facility','expand-facility'].includes(type)){
+  const animal=type.endsWith('animal'),upgrade=type.startsWith('upgrade'),expand=type.startsWith('expand'),defs=animal?ANIMALS:FACILITIES,stations=animal?s.animals:s.facilities;
   if(!own(defs,id))return reject('Unknown farm improvement.');
-  const d=defs[id],a=stations[id],cost=upgrade?d.upgrade:d.cost;
-  if(a.level!==(upgrade?1:0)||a.job)return reject('This improvement is unavailable until the current job is collected.');
+  const d=defs[id],a=stations[id],cost=expand?d.expansion:upgrade?d.upgrade:d.cost;
+  if(a.level!==(expand?2:upgrade?1:0)||a.job)return reject('This improvement is unavailable until the current job is collected.');
   if(s.coins<cost)return reject('Not enough coins for this improvement.');
-  s.coins-=cost;a.level++;return success(d.name+(upgrade?' upgraded!':' opened!'));
+  s.coins-=cost;a.level++;return success(d.name+(expand?' expanded!':upgrade?' upgraded!':' opened!'));
  }
  if(type==='feed'||type==='collect-animal'){
   if(!own(ANIMALS,id))return reject('Unknown animal.');
@@ -141,20 +153,22 @@ export function transition(before,action,now=Date.now()){
    s.inventory[d.feed]--;a.job={start:now,finish:now+d.seconds*1000};return success(d.name+' fed.');
   }
   if(jobPhase(a.job,now).stage!=='ready')return reject('Not ready to collect yet.');
-  const q=d.yield+a.level-1;s.inventory[d.goods]+=q;a.job=null;return success('Collected '+q+' '+ITEMS[d.goods].name.toLowerCase()+'. Stored in the barn.');
+  const q=animalYield(d,a.level);s.inventory[d.goods]+=q;a.job=null;return success('Collected '+q+' '+ITEMS[d.goods].name.toLowerCase()+'. Stored in the barn.');
  }
  if(type==='produce'||type==='collect-product'){
   if(!own(FACILITIES,id))return reject('Unknown workshop.');
   const d=FACILITIES[id],a=s.facilities[id];if(!a.level)return reject('Open this workshop first.');
   if(type==='produce'){
    const recipe=action.recipe;if(!own(RECIPES,recipe)||RECIPES[recipe].facility!==id||a.job)return reject('Choose an available recipe.');
-   const r=RECIPES[recipe];if(Object.entries(r.needs).some(([k,q])=>s.inventory[k]<q))return reject('Not enough ingredients in the barn.');
-   for(const [k,q] of Object.entries(r.needs))s.inventory[k]-=q;
-   a.job={product:recipe,start:now,finish:now+Math.ceil(r.seconds*(a.level===2?.75:1))*1000};
-   return success(r.name+' in production.');
+   const r=RECIPES[recipe],quantity=action.quantity===undefined?1:action.quantity;
+   if(!int(quantity,1,batchCapacity(a.level)))return reject('Choose an available batch quantity.');
+   if(Object.entries(r.needs).some(([k,q])=>s.inventory[k]<q*quantity))return reject('Not enough ingredients in the barn.');
+   for(const [k,q] of Object.entries(r.needs))s.inventory[k]-=q*quantity;
+   a.job={product:recipe,quantity,start:now,finish:now+recipeSeconds(r,a.level)*1000};
+   return success(r.name+' × '+quantity+' in production.');
   }
   if(jobPhase(a.job,now).stage!=='ready')return reject('This batch is not ready yet.');
-  const product=a.job.product;s.inventory[product]++;a.job=null;return success(ITEMS[product].name+' collected. Stored in the barn.');
+  const {product,quantity}=a.job;s.inventory[product]+=quantity;a.job=null;return success('Collected '+quantity+' × '+ITEMS[product].name+'. Stored in the barn.');
  }
  if(type==='visit'){
   if(!own(RESIDENTS,id))return reject('That neighbor is unavailable.');
