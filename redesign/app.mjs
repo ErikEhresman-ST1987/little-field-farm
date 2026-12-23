@@ -1,7 +1,7 @@
 import {FESTIVAL_PREP,EXHIBITS} from './festival.mjs';
 import {ADVENTURES,itemUnlocked,opportunityCandidate,hasGoods,currentContract,contractReward} from './opportunities.mjs';
 import {NEIGHBOR_IDS,currentRequest,requestReady,requestReward,relationship,nextRelationship,milestoneGift,thanks} from './neighbors.mjs';
-import {ORCHARD_COST,TREES,TREE_IDS,ORCHARD_RECIPES,treePhase,treeYield} from './orchard.mjs';
+import {ORCHARD_COST,TREES,TREE_IDS,ORCHARD_RECIPES,treePhase,treeYield,TREE_LIFESPAN,RENEWAL_NOTICE,replacementCost,harvestsRemaining} from './orchard.mjs';
 import {orchardTreeArt} from './orchard-art.mjs';
 import {KEY,CROPS,ITEMS,itemIds,EVENTS,currentEvent,RESIDENTS,eventsWon,ids,openStore,transition,phase,eventStatus,contributed,total,backup,restore,fresh,cropYield,GARDEN_UPGRADE_COST} from './model.mjs';
 import {landscape,SCENES,plotArt,itemArt,portrait,festivalArt} from './art.mjs';
@@ -34,7 +34,7 @@ function act(action){
   const result=transition(state,action,time());
   if(!result.ok){tell(result.message,true);return false;}
   if(result.state!==state&&!save(result.state))return false;
-  if(['plant','harvest','plant-tree','harvest-tree'].includes(action.type))closePanel();
+  if(['plant','harvest','plant-tree','harvest-tree','replace-tree'].includes(action.type))closePanel();
   tell(result.message);syncOpportunities();render();return true;
  }catch(e){tell('Unable to complete this action. Your saved farm is unchanged.',true);console.error(e);return false;}
 }
@@ -101,7 +101,11 @@ function updateMap(){
  document.querySelectorAll('.hotspot[data-area]').forEach(el=>{
   const id=el.dataset.area,a=state.animals[id]||state.facilities[id],status=el.querySelector('.map-status');
   let label='';
-  if(TREES[id]){const p=treePhase(state.orchard.trees[id],id,time());label=p.stage==='empty'?'Plant · '+TREES[id].cost:p.stage==='ready'?'Harvest':when(p.left);el.dataset.ready=String(p.stage==='ready');el.dataset.locked=String(p.stage==='empty');if(el.dataset.art!==p.stage){el.querySelector('svg')?.remove();el.insertAdjacentHTML('afterbegin',orchardTreeArt(id,p.stage));el.dataset.art=p.stage;}}
+  if(TREES[id]){const tree=state.orchard.trees[id],p=treePhase(tree,id,time()),left=tree?harvestsRemaining(tree):0;
+   label=p.stage==='empty'?'Plant · '+TREES[id].cost:p.stage==='retired'?'Renew · '+replacementCost(id):(p.stage==='ready'?'Harvest':when(p.left))+' · '+left+' left';
+   el.dataset.ready=String(p.stage==='ready');el.dataset.locked=String(p.stage==='empty');el.dataset.renewal=String(!!tree&&left<=RENEWAL_NOTICE);
+   const artStage=p.stage==='retired'?'regrowing':p.stage;
+   if(el.dataset.art!==artStage){el.querySelector('svg')?.remove();el.insertAdjacentHTML('afterbegin',orchardTreeArt(id,artStage));el.dataset.art=artStage;}}
   if(a){const p=jobPhase(a.job,time());label=!a.level?'Unlock':p.stage==='ready'?'Collect':p.stage==='working'?when(p.left):id in ANIMALS?'Feed':'Make goods';
    el.dataset.ready=String(p.stage==='ready');el.dataset.locked=String(!a.level);}
   else if(id==='event'&&eventStatus(state,time())!=='open')label='New event';
@@ -238,12 +242,15 @@ function facilityPanel(){
  return active+'<div class="recipe-list">'+list+'</div>'+upgrade;
 }
 function orchardLandPanel(){
- return state.orchard.owned?'<p>Your orchard is ready. Choose which trees to plant.</p><button class="primary" data-destination="orchard">Enter orchard</button>':'<p>Open a new farm area with six permanent fruit and nut trees. Buy each tree separately, in any order. Trees regrow after every harvest.</p>'+button('Buy orchard · '+ORCHARD_COST+' coins','buy-orchard','','primary',state.coins<ORCHARD_COST);
+ return state.orchard.owned?'<p>Your orchard is ready. Choose which trees to plant.</p><button class="primary" data-destination="orchard">Enter orchard</button>':'<p>Open a new farm area with six fruit and nut tree locations. Buy each tree separately, in any order. Each tree produces 30 harvests before renewal.</p>'+button('Buy orchard · '+ORCHARD_COST+' coins','buy-orchard','','primary',state.coins<ORCHARD_COST);
 }
 function treePanel(){
- const id=area,d=TREES[id],p=treePhase(state.orchard.trees[id],id,time()),q=treeYield(state,id);
- return '<div class="status-strip">'+itemArt(id)+'<div><strong>'+d.tree+'</strong><span class="sub">Yields '+q+' '+d.name.toLowerCase()+' · '+d.price+' coins each</span></div></div><p>'+d.usage+'. First harvest in '+when(d.seconds*2)+', then regrows every '+when(d.seconds)+'. No watering or replanting needed.</p>'+
- (p.stage==='empty'?button('Plant · '+d.cost+' coins','plant-tree','data-id="'+id+'"','primary',state.coins<d.cost):'<p id="tree-time">'+(p.stage==='ready'?'Ready to harvest':when(p.left)+' until harvest')+'</p>'+button('Harvest '+q,'harvest-tree','data-id="'+id+'"','primary',p.stage!=='ready'));
+ const id=area,d=TREES[id],tree=state.orchard.trees[id],p=treePhase(tree,id,time()),q=treeYield(state,id),cost=replacementCost(id);
+ const intro='<div class="status-strip">'+itemArt(id)+'<div><strong>'+d.tree+'</strong><span class="sub">Yields '+q+' '+d.name.toLowerCase()+' · '+d.price+' coins each</span></div></div><p>'+d.usage+'. First harvest in '+when(d.seconds*2)+', then regrows every '+when(d.seconds)+'.</p>';
+ if(p.stage==='empty')return intro+'<p>30 productive harvests per tree. No watering or aging while away.</p>'+button('Plant · '+d.cost+' coins','plant-tree','data-id="'+id+'"','primary',state.coins<d.cost);
+ const left=harvestsRemaining(tree),life='<p><strong>'+left+' of '+TREE_LIFESPAN+' harvests remaining</strong></p>';
+ if(p.stage==='retired')return intro+life+'<p>Your tree has completed its productive life. Recovered wood value offsets the price of a new tree.</p><div class="status-strip"><div>New tree: '+d.cost+' coins<br>Recovered wood: −'+(d.cost-cost)+' coins</div><strong>Net: '+cost+' coins</strong></div>'+button('Replace tree · '+cost+' coins','replace-tree','data-id="'+id+'"','primary',state.coins<cost)+(state.coins<cost?'<p class="sub">Not enough coins yet. Replace whenever you are ready.</p>':'')+'<p class="sub">The new tree starts with 30 harvests and its usual first growth period.</p>';
+ return intro+life+(left<=RENEWAL_NOTICE?'<p class="renewal-notice">Renewal approaching · replacement costs '+cost+' coins.</p>':'')+'<p id="tree-time">'+(p.stage==='ready'?'Ready to harvest':when(p.left)+' until harvest')+'</p>'+button('Harvest '+q,'harvest-tree','data-id="'+id+'"','primary',p.stage!=='ready');
 }
 function housePanel(){
  return `<div class="dialogue">${portrait('gramps')}<div><strong>Gramps</strong><p>${RESIDENTS.gramps.line}</p></div></div><div class="house-summary"><div class="stat"><span class="sub">Harvested</span><strong>${state.harvested}</strong></div><div class="stat"><span class="sub">Sold</span><strong>${state.sold}</strong></div><div class="stat"><span class="sub">Events won</span><strong>${eventsWon(state)}</strong></div></div>
@@ -321,7 +328,7 @@ document.addEventListener('click',e=>{
  if(action==='sell'||action==='give'){act({type:action,id,quantity:Number(q),eventSerial:Number(b.dataset.event)});return;}
  if(action==='choose-legacy-event'){const serial=Number(b.dataset.event);if(state.board.active.length===2&&state.board.active.some(x=>x.serial===serial)){legacyChoice=serial;tell('');renderPanel();}return;}
  if(action==='start-event'||action==='pass-event'){act({type:action,eventSerial:Number(b.dataset.event)});return;}
- if(['buy-orchard','plant-tree','harvest-tree','upgrade-garden','buy-animal','upgrade-animal','expand-animal','buy-facility','upgrade-facility','expand-facility','feed','collect-animal','produce','collect-product'].includes(action)){act({type:action,id,recipe:b.dataset.recipe,quantity:q===undefined?undefined:Number(q)});return;}
+ if(['buy-orchard','plant-tree','harvest-tree','replace-tree','upgrade-garden','buy-animal','upgrade-animal','expand-animal','buy-facility','upgrade-facility','expand-facility','feed','collect-animal','produce','collect-product'].includes(action)){act({type:action,id,recipe:b.dataset.recipe,quantity:q===undefined?undefined:Number(q)});return;}
  if(action==='export'){exportFile();return;}
  if(action==='update'){checkUpdate();return;}
 });

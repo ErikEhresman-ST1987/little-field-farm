@@ -75,3 +75,6 @@ body[data-suspended=true] .orchard-canopy{animation-play-state:paused}
 .festival-exhibits button{width:100%}
 .festival-invite{border-color:#c0a66c;background:#fff4d5}
 .festival-award svg{width:44px;height:54px;flex:none}
+
+/* Near-renewal status uses the existing map labels and keeps the scene uncluttered. */
+.hotspot[data-renewal="true"] .map-status,.renewal-notice{color:#8a4b19;font-weight:700}

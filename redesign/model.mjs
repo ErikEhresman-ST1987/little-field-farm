@@ -1,12 +1,12 @@
 import {FESTIVAL_PREP,EXHIBITS,freshFestival,validateFestival} from './festival.mjs';
 import {ADVENTURES,SPECIAL_ITEMS,itemUnlocked,freshOpportunities,offerOpportunity,finishWindow,hasGoods,currentContract,contractReward,validateOpportunities,completedAdventure} from './opportunities.mjs';
 import {NEIGHBOR_IDS,freshNeighbors,validateNeighbors,currentRequest,requestReady,requestReward,nextOffer,milestoneGift,relationship} from './neighbors.mjs';
-import {ORCHARD_COST,TREES,TREE_IDS,ORCHARD_RECIPES,freshOrchard,treePhase,treeYield} from './orchard.mjs';
+import {ORCHARD_COST,TREES,TREE_IDS,ORCHARD_RECIPES,freshOrchard,treePhase,treeYield,TREE_LIFESPAN,RENEWAL_NOTICE,replacementCost,harvestsRemaining} from './orchard.mjs';
 import {ANIMALS,FACILITIES,RECIPES,R04_RECIPES,LEGACY_RECIPES,GOODS,BREAKFAST,freshFacilities,jobPhase,animalYield,recipeSeconds,batchCapacity} from './production.mjs';
 import {WELCOME,EVENTS,total,contributed,status,makeEvent,freshBoard,migrateBoard,chooseOffer,reconcile,validEvent,validateBoard,eligible,canSupply,currentEvent,eventStatus,eventsWon} from './events.mjs';
 export {EVENTS,total,contributed,currentEvent,eventStatus,eventsWon};
 export const KEY='little-field-farm-redesign';
-export const VERSION=8;
+export const VERSION=9;
 export const GARDEN_UPGRADE_COST=200;
 export const cropYield=(state,id)=>CROPS[id].yield+(state.gardenImproved?1:0);
 export const CROPS={
@@ -66,13 +66,13 @@ function commonValid(s,inventoryIds,cropIds=ids){
  s.beds.every(b=>b===null||(record(b)&&cropIds.includes(b.crop)&&stamp(b.plantedAt)))&&
  Array.isArray(s.visits)&&s.visits.every(id=>own(RESIDENTS,id))&&new Set(s.visits).size===s.visits.length;
 }
-function validOrchard(o){
- return record(o)&&typeof o.owned==='boolean'&&record(o.trees)&&Object.keys(o.trees).length===TREE_IDS.length&&TREE_IDS.every(id=>own(o.trees,id)&&(o.trees[id]===null||(o.owned&&record(o.trees[id])&&stamp(o.trees[id].startedAt)&&typeof o.trees[id].first==='boolean')));
+function validOrchard(o,version){
+ return record(o)&&typeof o.owned==='boolean'&&record(o.trees)&&Object.keys(o.trees).length===TREE_IDS.length&&TREE_IDS.every(id=>own(o.trees,id)&&(o.trees[id]===null||(o.owned&&record(o.trees[id])&&stamp(o.trees[id].startedAt)&&typeof o.trees[id].first==='boolean'&&(version<9||(int(o.trees[id].harvests,0,TREE_LIFESPAN)&&(!o.trees[id].first||o.trees[id].harvests===0))))));
 }
 function validFarm(s,version=VERSION){
- return commonValid(s,version<5?legacyItemIds:version<7?priorItemIds:itemIds,version<7?priorCropIds:ids)&&(version<4||typeof s.gardenImproved==="boolean")&&(version<5||validOrchard(s.orchard))&&validStations(s.animals,ANIMALS,true,version)&&validStations(s.facilities,FACILITIES,false,version);
+ return commonValid(s,version<5?legacyItemIds:version<7?priorItemIds:itemIds,version<7?priorCropIds:ids)&&(version<4||typeof s.gardenImproved==="boolean")&&(version<5||validOrchard(s.orchard,version))&&validStations(s.animals,ANIMALS,true,version)&&validStations(s.facilities,FACILITIES,false,version);
 }
-const projectOrchard=o=>({owned:o.owned,trees:Object.fromEntries(TREE_IDS.map(id=>[id,o.trees[id]?{startedAt:o.trees[id].startedAt,first:o.trees[id].first}:null]))});
+const projectOrchard=o=>({owned:o.owned,trees:Object.fromEntries(TREE_IDS.map(id=>[id,o.trees[id]?{startedAt:o.trees[id].startedAt,first:o.trees[id].first,harvests:o.trees[id].harvests}:null]))});
 export function validate(s){
  if(!record(s)||s.version!==VERSION||!validFarm(s))throw new Error('This is not a valid Little Field Farm redesign save.');
  const opportunities=validateOpportunities(s),festival=validateFestival(s);
@@ -118,7 +118,13 @@ export function migrate(s){
  }
  if(s?.version===7){
   if(!validFarm(s,7))throw Error('Invalid version 7 redesign save.');
-  s={...s,version:VERSION,festival:freshFestival()};
+  s={...s,version:8,festival:freshFestival()};
+ }
+ if(s?.version===8){
+  if(!validFarm(s,8))throw Error('Invalid version 8 redesign save.');
+  // Previous releases never tracked lifetime harvests. Grant every planted tree
+  // a full allowance, preserving its current growth stage and timestamp.
+  s={...s,version:VERSION,orchard:{owned:s.orchard.owned,trees:Object.fromEntries(TREE_IDS.map(id=>[id,s.orchard.trees[id]?{...s.orchard.trees[id],harvests:0}:null]))}};
  }
  return validate(s);
 }
@@ -149,16 +155,23 @@ export function transition(before,action,now=Date.now()){
   if(s.coins<ORCHARD_COST)return reject('Not enough coins for the orchard.');
   s.coins-=ORCHARD_COST;s.orchard.owned=true;return success('Orchard opened! Choose a tree to plant.');
  }
- if(type==='plant-tree'||type==='harvest-tree'){
+ if(type==='plant-tree'||type==='harvest-tree'||type==='replace-tree'){
   if(!s.orchard.owned||!own(TREES,id))return reject('Choose a tree in your orchard.');
   const d=TREES[id],tree=s.orchard.trees[id];
   if(type==='plant-tree'){
    if(tree)return reject('This tree is already planted.');
    if(s.coins<d.cost)return reject('Not enough coins for this tree.');
-   s.coins-=d.cost;s.orchard.trees[id]={startedAt:now,first:true};return success(d.tree+' planted!');
+   s.coins-=d.cost;s.orchard.trees[id]={startedAt:now,first:true,harvests:0};return success(d.tree+' planted!');
   }
+  if(type==='replace-tree'){
+   if(treePhase(tree,id,now).stage!=='retired')return reject('This tree still has productive harvests.');
+   const cost=replacementCost(id);if(s.coins<cost)return reject('Not enough coins to replace this tree.');
+   s.coins-=cost;s.orchard.trees[id]={startedAt:now,first:true,harvests:0};return success(d.tree+' replaced! Recovered wood helped pay for the new tree.');
+  }
+  if(treePhase(tree,id,now).stage==='retired')return reject('This tree is ready for replacement.');
   if(treePhase(tree,id,now).stage!=='ready')return reject('This tree is not ready to harvest.');
-  const q=treeYield(s,id);s.inventory[id]+=q;s.harvested+=q;s.orchard.trees[id]={startedAt:now,first:false};return success('Harvested '+q+' '+d.name.toLowerCase()+'. Stored in the barn.');
+  const q=treeYield(s,id);s.inventory[id]+=q;s.harvested+=q;s.orchard.trees[id]={startedAt:now,first:false,harvests:tree.harvests+1};
+  const left=harvestsRemaining(s.orchard.trees[id]);return success('Harvested '+q+' '+d.name.toLowerCase()+'. Stored in the barn.'+(left===0?' Final harvest — ready for replacement.':left<=RENEWAL_NOTICE?' '+left+' harvest'+(left===1?'':'s')+' remaining.':''));
  }
  if(type==='sell'||type==='give'){
   if(!own(ITEMS,id)||!int(action.quantity,1)||s.inventory[id]<action.quantity)return reject('Not enough goods in the barn.');
