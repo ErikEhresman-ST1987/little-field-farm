@@ -1,3 +1,4 @@
+import {FESTIVAL_PREP,EXHIBITS,freshFestival,validateFestival} from './festival.mjs';
 import {ADVENTURES,SPECIAL_ITEMS,itemUnlocked,freshOpportunities,offerOpportunity,finishWindow,hasGoods,currentContract,contractReward,validateOpportunities,completedAdventure} from './opportunities.mjs';
 import {NEIGHBOR_IDS,freshNeighbors,validateNeighbors,currentRequest,requestReady,requestReward,nextOffer,milestoneGift,relationship} from './neighbors.mjs';
 import {ORCHARD_COST,TREES,TREE_IDS,ORCHARD_RECIPES,freshOrchard,treePhase,treeYield} from './orchard.mjs';
@@ -5,7 +6,7 @@ import {ANIMALS,FACILITIES,RECIPES,R04_RECIPES,LEGACY_RECIPES,GOODS,BREAKFAST,fr
 import {WELCOME,EVENTS,total,contributed,status,makeEvent,freshBoard,migrateBoard,chooseOffer,reconcile,validEvent,validateBoard,eligible,canSupply,currentEvent,eventStatus,eventsWon} from './events.mjs';
 export {EVENTS,total,contributed,currentEvent,eventStatus,eventsWon};
 export const KEY='little-field-farm-redesign';
-export const VERSION=7;
+export const VERSION=8;
 export const GARDEN_UPGRADE_COST=200;
 export const cropYield=(state,id)=>CROPS[id].yield+(state.gardenImproved?1:0);
 export const CROPS={
@@ -42,7 +43,7 @@ export function fresh(now=Date.now()){
  const planted=(id)=>({crop:id,plantedAt:Math.max(1,now-CROPS[id].seconds*1000)});
  const s={version:VERSION,coins:35,inventory,beds:[planted('wheat'),planted('strawberry'),null,null,null,null],
  gardenImproved:false,orchard:freshOrchard(),board:freshBoard(),animals:freshFacilities(ANIMALS),facilities:freshFacilities(FACILITIES),
- visits:[],harvested:0,sold:0,opportunities:freshOpportunities()};
+ visits:[],harvested:0,sold:0,opportunities:freshOpportunities(),festival:freshFestival()};
  s.neighbors=freshNeighbors(s);return s;
 }
 function validStations(o,defs,animal,version=VERSION){
@@ -74,13 +75,13 @@ function validFarm(s,version=VERSION){
 const projectOrchard=o=>({owned:o.owned,trees:Object.fromEntries(TREE_IDS.map(id=>[id,o.trees[id]?{startedAt:o.trees[id].startedAt,first:o.trees[id].first}:null]))});
 export function validate(s){
  if(!record(s)||s.version!==VERSION||!validFarm(s))throw new Error('This is not a valid Little Field Farm redesign save.');
- const opportunities=validateOpportunities(s);
+ const opportunities=validateOpportunities(s),festival=validateFestival(s);
  const board=validateBoard(s.board),neighbors=validateNeighbors(s);
  if([...board.active,...board.history,...(board.offer?[board.offer]:[])].some(e=>EVENTS[e.id].type==='community-picnic'&&!completedAdventure(s,'andy'))||Object.keys(board.seen).some(id=>EVENTS[id].type==='community-picnic'&&!completedAdventure(s,'andy'))||board.recent.includes('community-picnic')&&!completedAdventure(s,'andy'))throw Error('Locked picnic orders.');
  for(const id of Object.keys(SPECIAL_ITEMS))if(!itemUnlocked(s,id,true)&&(s.inventory[id]||s.beds.some(b=>b?.crop===id)||Object.values(s.facilities).some(a=>a.job?.product===id)))throw Error('Locked specialty goods.');
  if(board.offer&&board.offer.id!==EVENT.id&&!eligible(s,EVENTS[board.offer.id]))throw new Error('Ineligible event opportunity.');
  return {version:VERSION,gardenImproved:s.gardenImproved,orchard:projectOrchard(s.orchard),coins:s.coins,inventory:Object.fromEntries(itemIds.map(id=>[id,s.inventory[id]])),beds:s.beds.map(b=>b?{crop:b.crop,plantedAt:b.plantedAt}:null),
- board,neighbors,opportunities,animals:projectStations(s.animals),facilities:projectStations(s.facilities),visits:[...s.visits],harvested:s.harvested,sold:s.sold};
+ board,neighbors,opportunities,festival,animals:projectStations(s.animals),facilities:projectStations(s.facilities),visits:[...s.visits],harvested:s.harvested,sold:s.sold};
 }
 // Only redesign saves migrate. Validate historical shapes before projecting event records.
 export function migrate(s){
@@ -113,7 +114,11 @@ export function migrate(s){
   const board=validateBoard(s.board);
   if(Object.keys(board.seen).some(id=>EVENTS[id].type==='community-picnic')||board.recent.includes('community-picnic'))throw Error('Invalid previous event board.');
   const neighbors=validateNeighbors({...s,opportunities:undefined});
-  s={...s,version:VERSION,board,neighbors,inventory:{...s.inventory,...Object.fromEntries(Object.keys(SPECIAL_ITEMS).map(id=>[id,0]))},opportunities:freshOpportunities()};
+  s={...s,version:7,board,neighbors,inventory:{...s.inventory,...Object.fromEntries(Object.keys(SPECIAL_ITEMS).map(id=>[id,0]))},opportunities:freshOpportunities()};
+ }
+ if(s?.version===7){
+  if(!validFarm(s,7))throw Error('Invalid version 7 redesign save.');
+  s={...s,version:VERSION,festival:freshFestival()};
  }
  return validate(s);
 }
@@ -239,6 +244,25 @@ export function transition(before,action,now=Date.now()){
  }
  if(type==='advance-opportunities'){
   return offerOpportunity(s,now,canSupply)?success(''):{ok:true,message:'',state:before};
+ }
+ if(['festival-accept','festival-prepare','festival-exhibit','festival-finish','festival-defer'].includes(type)){
+  const f=s.festival;
+  if(!f.active||action.festivalSerial!==f.offers||action.stage!==f.stage)return reject('This festival opportunity is no longer current.');
+  if(type==='festival-defer'){f.active=false;finishWindow(s,now);return success('Festival deferred. Your preparations and exhibit are saved.');}
+  if(type==='festival-accept'&&f.stage===0){f.stage=1;return success('Festival preparations started!');}
+  if(type==='festival-prepare'&&f.stage===1){
+   if(!hasGoods(s,FESTIVAL_PREP))return reject('Gather the listed supplies first.');
+   for(const [k,q] of Object.entries(FESTIVAL_PREP)){s.inventory[k]-=q;s.coins+=ITEMS[k].price*q;}
+   f.stage=2;return success('The stalls and tables are ready. Come to the Harvest Festival!');
+  }
+  if(type==='festival-exhibit'&&f.stage===2&&own(EXHIBITS,id)){
+   const d=EXHIBITS[id];if(s.inventory[id]<d.quantity)return reject('Gather the produce for your exhibit first.');
+   s.inventory[id]-=d.quantity;s.coins+=ITEMS[id].price*d.quantity;f.exhibit=id;f.stage=3;return success(d.title+' is on display!');
+  }
+  if(type==='festival-finish'&&f.stage===3){
+   f.stage=4;f.active=false;finishWindow(s,now);return success('Harvest Festival completed! Your Agricultural Exhibitor ribbon is displayed at the farmhouse.');
+  }
+  return reject('Choose the current festival activity.');
  }
  if(type==='adventure-step'||type==='defer-adventure'){
   const o=s.opportunities,p=o.progress[id],d=ADVENTURES[id];

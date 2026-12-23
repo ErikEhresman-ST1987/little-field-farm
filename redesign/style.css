@@ -67,3 +67,11 @@ body[data-suspended=true] .orchard-canopy{animation-play-state:paused}
 
 .adventure{margin-block:1rem;border-color:#a98b56;background:#f7efda;}
 .adventure h3{font-size:1.1rem;margin:.25rem 0;}
+
+/* R06: native festival grounds and touch-friendly exhibition choices. */
+.festival-scene{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #a4b28c;margin:0 0 12px}
+.festival-exhibits{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.festival-exhibits .request-order{margin:0}
+.festival-exhibits button{width:100%}
+.festival-invite{border-color:#c0a66c;background:#fff4d5}
+.festival-award svg{width:44px;height:54px;flex:none}

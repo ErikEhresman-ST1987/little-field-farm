@@ -160,3 +160,25 @@ function drink(id){return `<path d="M-12-27h24L8 0H-8Z" fill="${id==='dragonfrui
 export function itemArt(id){return `<svg class="item-art" aria-hidden="true" viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" fill="#e6ebd3"/><g transform="translate(26 40) scale(1.15)">${orchardItemArt(id)||goodsArt[id]||(id.endsWith("-smoothie")?drink(id):plant(id,3))}</g></svg>`;}
 // Approved resident portraits live separately from scene geometry.
 export {portrait} from './portraits.mjs';
+
+// Festival grounds use the existing native stand geometry and item illustrations.
+// Pure presentation: an exhibit ID is provided by the validated farm state.
+export function festivalArt(exhibit=null){
+ const display=(id,x,y)=>`<g transform="translate(${x} ${y})"><ellipse rx="35" ry="6" fill="#68482e" opacity=".22"/>${repeat(3,i=>`<g transform="translate(${(i-1)*21} -3) scale(.75)">${goodsArt[id]||orchardItemArt(id)||plant(id,3)}</g>`)}<path d="M-36 0h72l-6 12h-60Z" fill="#b68b54" stroke="#755437" stroke-width="1.4"/><path d="M-28 4h56" stroke="#e1bc7c" stroke-width="2"/></g>`;
+ const visitor=(x,y,coat,skin,hair,scale=1)=>`<g transform="translate(${x} ${y}) scale(${scale})"><ellipse rx="15" ry="5" fill="#45683d" opacity=".25"/><path d="M-5-20-8-2m13-18 8 18" stroke="#4e5351" stroke-width="6" stroke-linecap="round"/><path d="M-11-45q11-5 22 0l3 26h-28Z" fill="${coat}" stroke="#665746" stroke-width="1.2"/><path d="M-10-41l-7 15m27-15 6 12" stroke="${skin}" stroke-width="5" stroke-linecap="round"/><ellipse cy="-54" rx="9" ry="11" fill="${skin}"/><path d="M-9-54q-3-14 10-13 10 1 9 12l-8-7-11 8Z" fill="${hair}"/><path d="M-8-2h-5m26 0h5" stroke="#514337" stroke-width="4" stroke-linecap="round"/></g>`;
+ return `<svg class="festival-scene" viewBox="0 0 620 315" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Outdoor agricultural exhibition with produce stalls, tasting tables and colorful pennants">
+ <rect width="620" height="315" fill="#e4efd8"/>
+ <path d="M0 100Q95 20 205 105Q350 1 475 88Q560 35 620 80V315H0Z" fill="#a5c694"/>
+ <path d="M0 139Q160 99 315 145T620 123V315H0Z" fill="#81ad70"/>
+ <path d="M0 273Q180 216 310 228T620 262V315H0Z" fill="#e2c99b"/>
+ <g stroke="#6b573f" stroke-width="5"><path d="M22 22V173M598 22V173"/></g>
+ <path d="M22 26Q310 90 598 26" fill="none" stroke="#6b573f" stroke-width="2"/>
+ ${repeat(13,i=>{const x=31+i*43,y=26+32*Math.sin(Math.PI*(x-22)/576);return `<path d="M${x} ${y}l28 1-14 20Z" fill="${['#d99958','#77a5ad','#b97055','#e9c66a'][i%4]}"/>`;})}
+ ${stand(24,95,1.05)}${stand(430,95,1.05)}
+ <g transform="translate(213 109)"><ellipse cx="97" cy="114" rx="103" ry="18" fill="#476841" opacity=".25"/><path d="M4 45h186l-18 58H22Z" fill="#e8d9ad" stroke="#8c6944" stroke-width="2"/><path d="M25 103V122M168 103V122" stroke="#795438" stroke-width="7"/><path d="M0 45h194v10H0Z" fill="#bd8e58" stroke="#795438" stroke-width="2"/><path d="M8 0h178v28H8Z" fill="#fff1ce" stroke="#8c6944" stroke-width="2"/><text x="97" y="19" text-anchor="middle" font-size="14" font-weight="700" fill="#684a32">Farm exhibits</text>
+ ${exhibit?display(exhibit,97,43):'<path d="M46 39h101" stroke="#a17b4c" stroke-width="3" stroke-dasharray="6 5"/>'}</g>
+ ${display('bread',103,177)}${display('lemonade',514,177)}
+ ${visitor(177,256,"#819db2","#d6ac85","#745141",.9)}${visitor(407,248,"#d4a65f","#b68160","#4d3c31",.92)}${visitor(441,261,"#799766","#e3bda0","#a16e44",.73)}
+ <g fill="#557a48">${repeat(10,i=>`<ellipse cx="${18+i*65}" cy="${290-i%3*7}" rx="7" ry="3"/>`)}</g>
+ </svg>`;
+}

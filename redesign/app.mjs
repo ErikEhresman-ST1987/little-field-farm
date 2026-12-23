@@ -1,14 +1,15 @@
+import {FESTIVAL_PREP,EXHIBITS} from './festival.mjs';
 import {ADVENTURES,itemUnlocked,opportunityCandidate,hasGoods,currentContract,contractReward} from './opportunities.mjs';
 import {NEIGHBOR_IDS,currentRequest,requestReady,requestReward,relationship,nextRelationship,milestoneGift,thanks} from './neighbors.mjs';
 import {ORCHARD_COST,TREES,TREE_IDS,ORCHARD_RECIPES,treePhase,treeYield} from './orchard.mjs';
 import {orchardTreeArt} from './orchard-art.mjs';
 import {KEY,CROPS,ITEMS,itemIds,EVENTS,currentEvent,RESIDENTS,eventsWon,ids,openStore,transition,phase,eventStatus,contributed,total,backup,restore,fresh,cropYield,GARDEN_UPGRADE_COST} from './model.mjs';
-import {landscape,SCENES,plotArt,itemArt,portrait} from './art.mjs';
+import {landscape,SCENES,plotArt,itemArt,portrait,festivalArt} from './art.mjs';
 import {ZONES,canTravel,zoneLandscape} from './zones.mjs';
 import {ANIMALS,FACILITIES,RECIPES,jobPhase,animalYield,recipeSeconds,batchCapacity} from './production.mjs';
 import {LEVELS,canSupply} from './events.mjs';
 const $=id=>document.getElementById(id);
-const byArea={crops:'Kitchen garden',stand:'Farm stand',barn:'Storage barn',arrival:'Arrival & neighbors',event:'Event board',house:'Farmhouse','orchard-land':'Orchard land',...Object.fromEntries(Object.entries(TREES).map(([id,d])=>[id,d.tree])),...Object.fromEntries(Object.entries({...ANIMALS,...FACILITIES}).map(([id,d])=>[id,d.name]))};
+const byArea={crops:'Kitchen garden',stand:'Farm stand',barn:'Storage barn',arrival:'Arrival & neighbors',festival:'Harvest Festival',event:'Event board',house:'Farmhouse','orchard-land':'Orchard land',...Object.fromEntries(Object.entries(TREES).map(([id,d])=>[id,d.tree])),...Object.fromEntries(Object.entries({...ANIMALS,...FACILITIES}).map(([id,d])=>[id,d.name]))};
 let store,state,area=null,selected=0,person='juliette',lastEvent='',timer=null;
 let layout=null,returnTarget=null,zone='home',sceneSignature='',legacyChoice=null;
 const zoneNames={home:'Home Farm',pasture:'Livestock farm',workshops:'Production yard',orchard:'Orchard'};
@@ -104,7 +105,7 @@ function updateMap(){
   if(a){const p=jobPhase(a.job,time());label=!a.level?'Unlock':p.stage==='ready'?'Collect':p.stage==='working'?when(p.left):id in ANIMALS?'Feed':'Make goods';
    el.dataset.ready=String(p.stage==='ready');el.dataset.locked=String(!a.level);}
   else if(id==='event'&&eventStatus(state,time())!=='open')label='New event';
-  else if(id==='arrival'){const ready=NEIGHBOR_IDS.filter(k=>requestReady(state,k)).length,open=NEIGHBOR_IDS.filter(k=>!state.neighbors[k].delivered).length;label=state.opportunities.active?'Special opportunity':ready?ready+' ready':open?open+' requests':'Visit';el.dataset.ready=String(ready>0||!!state.opportunities.active);}
+  else if(id==='arrival'){const ready=NEIGHBOR_IDS.filter(k=>requestReady(state,k)).length,open=NEIGHBOR_IDS.filter(k=>!state.neighbors[k].delivered).length;label=state.festival.active?'Harvest Festival':state.opportunities.active?'Special opportunity':ready?ready+' ready':open?open+' requests':'Visit';el.dataset.ready=String(ready>0||!!state.opportunities.active||state.festival.active);}
   status.textContent=label;status.hidden=!label;
   const title=byArea[id]||el.querySelector('.hot-name').textContent;el.setAttribute('aria-label',title+(label?', '+label:''));
  });
@@ -162,7 +163,7 @@ function opportunityPanel(){
 function arrivalPanel(){
  const n=state.neighbors[person],d=currentRequest(state,person),level=relationship(n.completed),next=nextRelationship(n.completed),gift=n.delivered&&milestoneGift(person,n.completed);
  const reward=requestReward(d,ITEMS),attrs=`data-id="${person}" data-request="${n.serial}"`;
- const residents=NEIGHBOR_IDS.map(id=>{const r=RESIDENTS[id],entry=state.neighbors[id],status=state.opportunities.active===id?'Special opportunity':entry.delivered?'Delivered':requestReady(state,id)?'Ready to deliver':'Request available';
+ const residents=NEIGHBOR_IDS.map(id=>{const r=RESIDENTS[id],entry=state.neighbors[id],status=id==='andy'&&state.festival.active?'Harvest Festival':state.opportunities.active===id?'Special opportunity':entry.delivered?'Delivered':requestReady(state,id)?'Ready to deliver':'Request available';
   return `<button class="resident" data-action="visit" data-id="${id}" aria-pressed="${person===id}">${portrait(id)}<span><strong>${r.name}</strong><span class="sub">${r.role}</span><span class="request-status" data-ready="${status==='Ready to deliver'}">${status}</span></span></button>`;
  }).join('');
  const progress=next?`<div class="progress" role="progressbar" aria-label="Relationship progression" aria-valuemin="0" aria-valuemax="${next.at-level.at}" aria-valuenow="${n.completed-level.at}"><span style="width:${(n.completed-level.at)/(next.at-level.at)*100}%"></span></div><span class="sub">${next.at-n.completed} more to ${next.name}</span>`:'<span class="sub">Your friendship is flourishing.</span>';
@@ -170,7 +171,25 @@ function arrivalPanel(){
  const rows=Object.entries(d.needs).map(([id,needed])=>`<div class="rowline">${itemArt(id)}<div><strong>${ITEMS[id].name}</strong><span class="sub">${state.inventory[id]} in barn</span></div><strong class="request-count" data-ready="${state.inventory[id]>=needed}">${Math.min(state.inventory[id],needed)}/${needed}${state.inventory[id]>=needed?' ✓':''}</strong></div>`).join('');
  const order=n.delivered?`<div class="status-strip"><div><strong>${d.title} · Delivered</strong><span class="sub">+${reward} coins received${gift?' · Gift: '+gift.quantity+' '+ITEMS[gift.id].name.toLowerCase():''}</span></div></div>${button('Next request','next-request',attrs)}`:
   `<div class="request-order"><div class="friendship-heading"><strong>${d.title}</strong><strong>${reward} coins</strong></div>${rows}<div class="button-row">${button('Deliver order','deliver-request',attrs,'primary',!requestReady(state,person))}${button('Pass for now','pass-request',attrs,'outline')}</div><span class="sub">No deadline. Delivery uses the listed goods from your barn.</span></div>`;
- return `<div class="neighbor-grid">${residents}</div><div class="dialogue">${portrait(person)}<div><strong>${RESIDENTS[person].name}</strong><p>${n.delivered?thanks[person]:d.line}</p></div></div>${relationshipCard}${opportunityPanel()}${order}`;
+ return `<div class="neighbor-grid">${residents}</div>${state.festival.active?`<div class="status-strip festival-invite"><div><strong>Harvest Festival</strong><span class="sub">${['Andy has news','Gather supplies','The exhibition is open','Your exhibit is ready'][state.festival.stage]}</span></div>${button('Open festival','open-festival')}</div>`:''}<div class="dialogue">${portrait(person)}<div><strong>${RESIDENTS[person].name}</strong><p>${n.delivered?thanks[person]:d.line}</p></div></div>${relationshipCard}${opportunityPanel()}${person==='andy'&&!state.festival.active&&state.festival.offers&&state.festival.stage<4?'<div class="status-strip"><div><strong>Harvest Festival · Deferred</strong><span class="sub">Progress saved. Andy will invite you again after more personal deliveries and time.</span></div></div>':''}${order}`;
+}
+function festivalPanel(){
+ const f=state.festival,attrs=`data-festival="${f.offers}" data-stage="${f.stage}"`;
+ const speak=(id,line)=>`<div class="dialogue">${portrait(id)}<div><strong>${RESIDENTS[id].name}</strong><p>${line}</p></div></div>`;
+ const defer=button('Defer for now','festival-defer',attrs,'outline');
+ if(f.stage===4)return festivalArt(f.exhibit)+speak('andy','Your contribution made the agricultural exhibition a success.')+festivalAward()+button('Back to neighbors','festival-back','','outline');
+ if(!f.active)return '<p>Your festival progress is saved. Andy will invite you again after more personal requests and time.</p>';
+ const end=`<div class="button-row">${button('Back to neighbors','festival-back','','outline')}${defer}</div><p class="sub">Optional · no deadline · progress is saved.</p>`;
+ if(f.stage===0)return speak('andy','The picnic went so well that we are organizing an agricultural exhibition. Would you help prepare a Harvest Festival to showcase local farming?')+
+ '<p>Help stock the refreshments, then bring your own produce display to the festival. Your farm will earn an Agricultural Exhibitor ribbon.</p>'+button('Help prepare','festival-accept',attrs)+end;
+ if(f.stage===1)return speak('juliette','I will arrange the refreshments while Andy sets up the exhibit tables. Can you supply these goods?')+goodsNeeded(FESTIVAL_PREP)+
+ '<p class="sub">Your supplies are purchased at the usual farm stand prices.</p>'+button('Deliver supplies','festival-prepare',attrs,'primary',!hasGoods(state,FESTIVAL_PREP))+end;
+ if(f.stage===2)return festivalArt()+speak('andy','Welcome to the exhibition! The neighbors have brought their best produce. Choose one crop to showcase at your own table.')+
+ `<div class="festival-exhibits">${Object.entries(EXHIBITS).map(([id,d])=>`<section class="request-order"><strong>${d.title}</strong>${goodsNeeded({[id]:d.quantity})}${button('Display '+ITEMS[id].name.toLowerCase(),'festival-exhibit',attrs+' data-id="'+id+'"','primary',state.inventory[id]<d.quantity)}</section>`).join('')}</div><p class="sub">The exhibit produce is purchased at stand value. All three choices earn the same ribbon.</p>`+end;
+ return festivalArt(f.exhibit)+speak({wheat:'felix',strawberry:'juliette',squash:'keiko'}[f.exhibit],EXHIBITS[f.exhibit].feedback)+speak('andy','Thank you for sharing your farm’s work. We would like to recognize you as an Agricultural Exhibitor!')+button('Accept exhibitor ribbon','festival-finish',attrs)+end;
+}
+function festivalAward(){
+ return `<div class="status-strip festival-award"><svg viewBox="0 0 44 54" aria-hidden="true"><path d="M13 29 7 51l14-6 5 6 5-22" fill="#447e99"/><circle cx="22" cy="20" r="17" fill="#e8bd63" stroke="#a47732" stroke-width="2"/><circle cx="22" cy="20" r="12" fill="#f4dc9b"/><path d="M22 10v20m0-15-5-4m5 9-6-4m6 8 6-5m-6-4 5-4" fill="none" stroke="#956b35" stroke-width="2" stroke-linecap="round"/></svg><div><strong>Agricultural Exhibitor</strong><span class="sub">Harvest Festival · ${EXHIBITS[state.festival.exhibit].title}</span></div></div>`;
 }
 function eventHistory(){
  const b=state.board;
@@ -229,9 +248,9 @@ function treePanel(){
 function housePanel(){
  return `<div class="dialogue">${portrait('gramps')}<div><strong>Gramps</strong><p>${RESIDENTS.gramps.line}</p></div></div><div class="house-summary"><div class="stat"><span class="sub">Harvested</span><strong>${state.harvested}</strong></div><div class="stat"><span class="sub">Sold</span><strong>${state.sold}</strong></div><div class="stat"><span class="sub">Events won</span><strong>${eventsWon(state)}</strong></div></div>
  <div class="status-strip"><div><strong>Garden tools</strong><span class="sub">${state.gardenImproved?'Improved · +1 item per harvest':'Improve for +1 item from every harvest.'}</span></div>${state.gardenImproved?'':button('Improve · '+GARDEN_UPGRADE_COST+' coins','upgrade-garden','','outline',state.coins<GARDEN_UPGRADE_COST)}</div>
- <p>Your farm is saved automatically on this device. Keep a JSON backup if you want to move it or recover your progress.</p><div class="button-row">${button('Save backup','export')}${button('Restore backup','import','','outline')}${button('Check for updates','update','','outline')}</div>`;
+ ${state.festival.stage===4?festivalAward():''}<p>Your farm is saved automatically on this device. Keep a JSON backup if you want to move it or recover your progress.</p><div class="button-row">${button('Save backup','export')}${button('Restore backup','import','','outline')}${button('Check for updates','update','','outline')}</div>`;
 }
-const panels={crops:cropPanel,stand:standPanel,barn:barnPanel,arrival:arrivalPanel,event:eventsPanel,house:housePanel,'orchard-land':orchardLandPanel,...Object.fromEntries(TREE_IDS.map(id=>[id,treePanel])),...Object.fromEntries(Object.keys(ANIMALS).map(id=>[id,animalPanel])),...Object.fromEntries(Object.keys(FACILITIES).map(id=>[id,facilityPanel]))};
+const panels={crops:cropPanel,stand:standPanel,barn:barnPanel,arrival:arrivalPanel,festival:festivalPanel,event:eventsPanel,house:housePanel,'orchard-land':orchardLandPanel,...Object.fromEntries(TREE_IDS.map(id=>[id,treePanel])),...Object.fromEntries(Object.keys(ANIMALS).map(id=>[id,animalPanel])),...Object.fromEntries(Object.keys(FACILITIES).map(id=>[id,facilityPanel]))};
 function renderPanel(){
  if(!state||!area)return;
  text('panel-title',area==='crops'?'Bed '+(selected+1):byArea[area]);
@@ -291,6 +310,9 @@ document.addEventListener('click',e=>{
  }
  if(!state)return;
  if(action==='bed'){const i=Number(index);if(Number.isInteger(i)&&i>=0&&i<6){if(b.classList.contains('plot')&&phase(state.beds[i],time()).stage===3){selected=i;act({type:'harvest',index:i});}else pick(i,b);}return;}
+ if(action==='open-festival'){if(state.festival.active){area='festival';tell('');renderPanel();$('panel-body').scrollTop=0;}return;}
+ if(action==='festival-back'){area='arrival';person='andy';tell('');renderPanel();return;}
+ if(action.startsWith('festival-')){if(act({type:action,id,festivalSerial:Number(b.dataset.festival),stage:Number(b.dataset.stage)})){if(action==='festival-defer'){area='arrival';person='andy';renderPanel();}else $('panel-body').scrollTop=0;}return;}
  if(action==='visit'){person=id;act({type:'visit',id});return;}
  if(['adventure-step','defer-adventure'].includes(action)){act({type:action,id,adventureSerial:Number(b.dataset.adventure),stage:Number(b.dataset.stage)});return;}
  if(['deliver-contract','pass-contract'].includes(action)){act({type:action,contractSerial:Number(b.dataset.contract)});return;}

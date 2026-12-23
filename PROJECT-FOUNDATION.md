@@ -1,5 +1,5 @@
 # Little Field Farm — Project Foundation
-**Version:** 2.2 | **Approved:** 2026-12-19 (legacy-save migration excluded)
+**Version:** 2.3 | **Approved:** 2026-12-19 (legacy-save migration excluded)
 **Destination:** [GOAL-BOX.md](GOAL-BOX.md) | **Operational state and conditional roadmap:** [PROJECT-CONTINUITY.md](PROJECT-CONTINUITY.md)
 
 ## Direction and environment
@@ -23,6 +23,8 @@
 - Release/cache updates are independent of saves. Verify save persistence and cache behavior, offline reload and recovery before claiming reliability.
 
 ## Graphics and content contracts
+
+**Permanent community celebration content requirement (approved 2026-12-22):** All festivals, celebrations and community occasions are strictly non-religious and non-holiday activities rooted in agriculture, craftsmanship, commerce, education or community cooperation. Exclude religious celebrations, birthdays, Easter, Christmas, Thanksgiving, national and traditional holidays and disguised fictional substitutes. Apply this boundary to dialogue, imagery, decorations, recipes, activities, rewards and associated traditions. Celebrations arise from in-game milestones or community needs, not real-world holiday calendars. The Harvest Festival is an agricultural exhibition, not a holiday. Coordinate new special celebrations with the existing R05 shared discovery slot and pacing; ordinary community orders and personal requests remain independent.
 Use native SVG/CSS for layered scenery, reusable buildings, procedural crop stages, readable product icons and restrained ambient motion. Compose reusable scene parts with stable sizing, anchoring and action mapping. Use responsive layout/touch targets and clear focus/contrast. Preserve detailed visual character; avoid generic bland icon grids. Art assets, scene definitions and game rules remain independently editable. Pause inactive/offscreen ambient activity and honor reduced motion. Cosmetic randomness is separate from gameplay randomness.
 - **Evidence:** Module Library environmental graphics and modular character examples have prior project or isolated-device evidence; native renderer selection and Dec 18 ambient motion guidance are accepted documented practices, not proof of this farm's performance. Reusable simplified articulated characters/animals, enhanced procedural crop stage variants, scene density and independent ambience are target-game candidates; verify in R01 or the increment using them. No universal SVG element threshold; measure representative iPhone/iPad scenes, simplify first and compare rendering alternatives only if needed.
 - Selectively use WebP/illustrations/portraits if they materially improve aesthetic or clarity. Native authored SVG/CSS need not pass through Sprite Factory. For generated raster/placed/animated workshop exports, read Sprite Factory AI-START-HERE and current linked contracts; retain source/editable projects and stable action/placement metadata, matching animation exports, verify dimensions and intended use in game. Workshop scene exports provide placement, not implemented game actions. Do not change Workshop or invent a workflow without approval.

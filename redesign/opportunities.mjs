@@ -1,3 +1,4 @@
+import {festivalEligible} from './festival.mjs';
 // R05: bounded character adventures. Model owns transactions and persistence.
 export const SPECIAL_ITEMS={passionfruit:'keiko','passionfruit-smoothie':'keiko','orchard-crumble':'juliette','peach-tart':'juliette'};
 export const SPECIAL_RECIPES={
@@ -44,15 +45,20 @@ export const completedAdventure=(s,id)=>s.opportunities?.progress[id]?.done===tr
 export const itemUnlocked=(s,id,trial=false)=>!own(SPECIAL_ITEMS,id)||completedAdventure(s,SPECIAL_ITEMS[id])||(trial&&s.opportunities?.progress[SPECIAL_ITEMS[id]]?.stage>=1);
 export const freshOpportunities=()=>({active:null,serial:0,last:null,progress:Object.fromEntries(ADVENTURE_IDS.map(id=>[id,{stage:0,done:false,offers:0}])),contract:null});
 export function opportunityCandidate(s,now,canSupply){
- const o=s.opportunities;if(o.active||o.last&&(now<o.last.at+WAIT_MS||totalDeliveries(s)<o.last.deliveries+WAIT_DELIVERIES))return null;
+ const o=s.opportunities;if(o.active||s.festival?.active||o.last&&(now<o.last.at+WAIT_MS||totalDeliveries(s)<o.last.deliveries+WAIT_DELIVERIES))return null;
  const options=ADVENTURE_IDS.filter(id=>{
   const p=o.progress[id];return !p.done&&s.neighbors[id].completed>=5&&ADVENTURES[id].steps.every(step=>Object.keys(step.needs).every(k=>SPECIAL_ITEMS[k]===id||canSupply(s,k)))&&
   (id!=='keiko'||canSupply(s,'milk')&&s.facilities.creamery.level>0);
  });
- return options.sort((a,b)=>o.progress[a].offers-o.progress[b].offers)[0]||null;
+ const next=options.sort((a,b)=>o.progress[a].offers-o.progress[b].offers)[0];
+ // First festival follows Andy's picnic and the same discovery gate. Deferring
+ // increases its offer count, allowing less-offered adventures to take priority.
+ if(festivalEligible(s,canSupply)&&(!next||s.festival.offers<=o.progress[next].offers))return 'festival';
+ return next||null;
 }
 export function offerOpportunity(s,now,canSupply){
  const id=opportunityCandidate(s,now,canSupply);if(!id)return false;
+ if(id==='festival'){s.festival.active=true;s.festival.offers++;return true;}
  const o=s.opportunities;o.active=id;o.serial++;o.progress[id].offers++;return true;
 }
 export function finishWindow(s,now){s.opportunities.active=null;s.opportunities.last={at:now,deliveries:totalDeliveries(s)};}

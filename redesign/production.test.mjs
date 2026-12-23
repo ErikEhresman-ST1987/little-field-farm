@@ -12,7 +12,7 @@ function oldSave(){
  return s;
 }
 test('real v1 shape migrates without reward, inventory, event or bed loss; backups compatible',()=>{
- const old=oldSave(),next=migrate(old);assert.equal(next.version,7);
+ const old=oldSave(),next=migrate(old);assert.equal(next.version,8);
  for(const k of ['coins','beds','visits','harvested','sold'])assert.deepEqual(next[k],old[k]);
  for(const k of Object.keys(CROPS).filter(id=>id!=='passionfruit'))assert.equal(next.inventory[k],old.inventory[k]);
  assert.equal(next.inventory.eggs,0);assert.deepEqual(next.board.active[0],{...old.event,serial:1});assert.equal(next.board.offer,null);assert.equal(next.animals.chicken.level,1);assert.equal(next.animals.cow.level,0);

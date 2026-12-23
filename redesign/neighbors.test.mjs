@@ -61,7 +61,7 @@ test('actual orchard harvest supplies Juliette and existing recipes remain avail
 });
 test('schema 5 migration preserves exact farm and current event/jobs/trees/visits, initializes relationships, protects corrupt and quota-failed state',()=>{
  let old=mature();old=act(old,{type:'start-event',eventSerial:currentEvent(old).serial});old=act(old,{type:'visit',id:'felix'});old.inventory.wheat=3;old=act(old,{type:'produce',id:'bakery',recipe:'bread'},T);old.version=5;delete old.neighbors;delete old.opportunities;old.inventory=Object.fromEntries(Object.entries(old.inventory).filter(([id])=>!['passionfruit','passionfruit-smoothie','orchard-crumble','peach-tart'].includes(id)));const s=migrate(old);
- assert.equal(s.version,7);for(const k of Object.keys(old).filter(k=>k!=='version'))assert.deepEqual(k==='inventory'?Object.fromEntries(Object.keys(old.inventory).map(id=>[id,s.inventory[id]])):s[k],old[k],k);assert.equal(s.neighbors.felix.completed,0);
+ assert.equal(s.version,8);for(const k of Object.keys(old).filter(k=>k!=='version'))assert.deepEqual(k==='inventory'?Object.fromEntries(Object.keys(old.inventory).map(id=>[id,s.inventory[id]])):s[k],old[k],k);assert.equal(s.neighbors.felix.completed,0);
  assert.deepEqual(restore({app:'little-field-farm-redesign',format:1,data:old}),s);
  for(const edit of [n=>n.juliette.completed=8,n=>n.juliette.offer='unknown',n=>n.juliette.seen['supper-greens']=0,n=>n.andy.serial=0,n=>n.felix.delivered='yes',n=>delete n.keiko]){
   const bad=structuredClone(s);edit(bad.neighbors);assert.throws(()=>validate(bad));
