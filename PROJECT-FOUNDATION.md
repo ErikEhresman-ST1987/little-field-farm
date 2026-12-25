@@ -1,5 +1,5 @@
 # Little Field Farm — Project Foundation
-**Version:** 2.4 | **Approved:** 2026-12-19 (legacy-save migration excluded)
+**Version:** 2.5 | **Approved:** 2026-12-19 (legacy-save migration excluded)
 **Destination:** [GOAL-BOX.md](GOAL-BOX.md) | **Operational state and conditional roadmap:** [PROJECT-CONTINUITY.md](PROJECT-CONTINUITY.md)
 
 ## Direction and environment
@@ -16,6 +16,22 @@
 - **Inventory/economy:** shared central storage for all zones; no transport bookkeeping. All consume/produce/sell/contribute operations validate and reconcile quantities atomically. Use one representation for money, item IDs and quantities. Avoid punitive scarcity or arbitrary capacity; assess limitations only if they make play better.
 - **Community:** compact one-speaker dialogue, identifiable name/portrait and useful visits, event board or development opportunities. Preserve established residents, relationships and Gramps premise. Previous completed Ink stories and source remain historical creative material in Git; their runtime and saved progress are not dependencies of the new game. New narrative can be brief authored interactions driven by events; longer optional stories only if justified.
 - **Scenes:** Home Farm owns six functional locations; specialty zones are independent screens with shared state, only the active scene rendered. Stable semantic action IDs map interactions to state actions; artwork does not control gameplay rules. HTML owns readable controls, quantities, event status, dialogue and accessibility. Render SVG/CSS from authoritative view data, not the reverse. The farm scene itself is the playing field: whole building/character/board and crop-bed targets use stable action IDs, with dismissible contextual controls rather than persistent duplicate menus below the artwork. Recompose scenes for portrait and landscape without changing gameplay or durable state. Ready crops harvest directly; empty/growing beds open their own context. Keep small always-visible status only where useful (R01a approved 2026-12-21). Home Farm is the entrance zone with one outbound gate; use explicit reciprocal geographic connections between independent farm scenes, no giant surrounding map, travel wait, teleport menu or transport bookkeeping. Other zones can branch organically, with a visible return path. R02 approved Home Farm ↔ Pasture ↔ Production Yard; future paths are conditional, not prebuilt.
+
+## Relationship-driven discovery and progression (approved 2026-12-24)
+
+Little Field Farm shall use three complementary progression paths: direct investment, relationship-driven discovery and agricultural accomplishments.
+
+Relationships with community members should gradually reveal meaningful opportunities, including new crops, specialty recipes, farm expansions, commercial partnerships and community development.
+
+- Adventures should provide meaningful, lasting benefits that feel earned.
+- Discoveries may unlock availability rather than grant assets outright, preserving the purpose of the farm economy.
+- Ordinary purchases and improvements should remain directly accessible where appropriate.
+- Each neighbor should offer opportunities consistent with their established personality, profession and community role.
+- New opportunities should emerge gradually through enjoyable, ordinary gameplay rather than compulsory grinding.
+- Preserve shared discovery pacing, optional participation and freedom from relationship decay or adventure deadlines.
+- Existing unlocked capabilities shall not be retroactively restricted.
+
+The objective is to make farm development feel like a natural consequence of growing involvement in a living community, rather than simply purchasing items from an expanding catalog. Apply this principle when planning future areas, including the vineyard; exact adventures, unlocks, prices and implementation require separate approval.
 
 ## Data safety and recovery
 **Approved exception: start fresh. No previous save preservation, import, compatibility migration, old story progress transfer, or legacy-save regression suite.** Sole player accepts a fresh farm; no other users rely on the old progress. Do not read, convert, or require old keys (`littleFieldFarm.v1`, `little-field-farm-ink-recovery-test-v1`) for the redesigned game. Use a dedicated new localStorage key and schema version; no legacy cleanup utility or global storage deletion. Git is the code/asset recovery point; it does not constitute save backup.
