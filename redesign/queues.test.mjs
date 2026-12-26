@@ -1,3 +1,4 @@
+import {beforeFiber} from './test-fixtures.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fresh,transition,validate,migrate,backup,restore,openStore,KEY} from './model.mjs';
@@ -62,10 +63,10 @@ test('independent workshops, reserved ingredients cannot be spent or borrowed fr
 test('genuine v9 saves preserve active and ready jobs, all other state and backup, migration writes once',()=>{
  let old=rich();old=open(old,'creamery');old=open(old,'textile');old=act(old,{type:'upgrade-facility',id:'bakery'});old=act(old,{type:'expand-facility',id:'bakery'});
  old.inventory.wheat=6;old.inventory.milk=2;old=act(old,make('bakery','bread',2),T);old=act(old,make('creamery','cheese'),T+30000);
- old.version=9;old.facilities=Object.fromEntries(Object.entries(old.facilities).map(([id,{level,job}])=>[id,{level,job}]));
+ old=beforeFiber(old);old.version=9;old.facilities=Object.fromEntries(Object.entries(old.facilities).map(([id,{level,job}])=>[id,{level,job}]));
  let bytes=JSON.stringify(old),writes=0;const storage={getItem:()=>bytes,setItem:(k,v)=>{assert.equal(k,KEY);bytes=v;writes++;}};
- let s=openStore(storage,T+50000).state;assert.equal(writes,1);assert.equal(s.version,10);
- for(const k of Object.keys(old).filter(k=>!['version','facilities'].includes(k)))assert.deepEqual(s[k],old[k]);
+ let s=openStore(storage,T+50000).state;assert.equal(writes,1);assert.equal(s.version,11);
+ for(const k of Object.keys(old).filter(k=>!['version','facilities'].includes(k)))assert.deepEqual(beforeFiber(s)[k],old[k]);
  for(const [id,a] of Object.entries(old.facilities))assert.deepEqual(s.facilities[id],{...a,slots:1,queue:[],finished:{}});
  assert.deepEqual(restore({app:'little-field-farm-redesign',format:1,data:old}),s);assert.deepEqual(openStore(storage,T+50000).state,s);assert.equal(writes,1);
  assert.equal(workshopStatus(s.facilities.bakery,T+50000).ready,2);assert.equal(workshopStatus(s.facilities.creamery,T+50000).pending.length,1);

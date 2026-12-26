@@ -1,3 +1,4 @@
+import {beforeFiber} from './test-fixtures.mjs';
 import {legacyItemIds} from './model.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +19,7 @@ function finish(s,t=T){
  assert.equal(eventStatus(s,t),'complete');return s;
 }
 test('12 distinct event types, 60 authored requests, three complexity tiers, known goods and viable full-farm chains',()=>{
- const types=TYPES.filter(d=>!d.type.startsWith('orchard-')&&d.type!=='community-picnic');const defs=Object.values(EVENTS).filter(d=>!d.type.startsWith('orchard-')&&d.type!=='community-picnic');assert.equal(types.length,12);assert.equal(defs.length,60);assert.deepEqual([...new Set(defs.map(d=>d.tier))],[0,1,2]);
+ const types=TYPES.filter(d=>!d.type.startsWith('orchard-')&&d.type!=='community-picnic');const defs=Object.values(EVENTS).filter(d=>!d.type.startsWith('orchard-')&&d.type!=='community-picnic'&&!/^craft-(?:[6-9]|10)$/.test(d.id));assert.equal(types.length,12);assert.equal(defs.length,60);assert.deepEqual([...new Set(defs.map(d=>d.tier))],[0,1,2]);
  const s=mature();
  for(const type of types){
   const options=defs.filter(d=>d.type===type.type);
@@ -71,13 +72,13 @@ test('long-run rotation covers all 60 configurations, no recent type repetitions
  console.log('180-event mature-farm rotation: '+defs.size+' configurations; 12 history records; '+JSON.stringify(s).length+' save bytes');
 });
 function oldV2(){
- const {board,orchard,...s}=mature();s.inventory=Object.fromEntries(legacyItemIds.map(id=>[id,s.inventory[id]]));
+ const {board,orchard,...s}=beforeFiber(mature());s.inventory=Object.fromEntries(legacyItemIds.map(id=>[id,s.inventory[id]]));
  const old=(d,given)=>({id:d.id,start:T,end:T+d.days*day,given,mid:Object.values(given).reduce((a,b)=>a+b,0)>=d.middle,complete:Object.entries(d.needs).every(([id,q])=>given[id]===q)});
  return {...s,version:2,event:old(EVENT,{wheat:6,strawberry:1,pineapple:0}),breakfast:old(BREAKFAST,{eggs:2,bread:1,'strawberry-smoothie':0,'dragonfruit-smoothie':0})};
 }
 test('v2 migration preserves overlapping active events, jobs, rewards, inventory and original timestamps; no new event until both settle',()=>{
  const old=oldV2();old.animals.cow.job={start:T,finish:T+90000};old.facilities.bakery.job={start:T,finish:T+60000,product:'bread'};old.visits=['juliette'];old.harvested=22;old.sold=10;
- let s=migrate(old);assert.equal(s.version,10);for(const k of ['coins','inventory','beds','animals','visits','harvested','sold'])assert.deepEqual(k==='inventory'?Object.fromEntries(legacyItemIds.map(id=>[id,s.inventory[id]])):s[k],old[k]);
+ let s=migrate(old);assert.equal(s.version,11);for(const k of ['coins','inventory','beds','animals','visits','harvested','sold'])assert.deepEqual(k==='inventory'?Object.fromEntries(legacyItemIds.map(id=>[id,s.inventory[id]])):beforeFiber(s)[k],old[k]);
  assert.deepEqual(s.facilities,{...old.facilities,bakery:{...old.facilities.bakery,job:{...old.facilities.bakery.job,quantity:1}}});
  assert.equal(s.board.active.length,2);assert.deepEqual(s.board.active[0],{...old.event,serial:1});assert.deepEqual(s.board.active[1],{...old.breakfast,serial:2});assert.equal(s.board.offer,null);
  const both=structuredClone(s);both.inventory['strawberry-smoothie']=1;const partial=act(both,{type:'give',eventSerial:2,id:'strawberry-smoothie',quantity:1});assert.equal(currentEvent(partial,2).given['strawberry-smoothie'],1);assert.equal(eventStatus(partial,T,2),'open');

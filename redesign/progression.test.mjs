@@ -1,8 +1,9 @@
+import {beforeFiber} from './test-fixtures.mjs';
 import {legacyItemIds} from './model.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fresh,migrate,validate,transition,backup,restore,openStore,KEY,CROPS,cropYield,GARDEN_UPGRADE_COST,currentEvent,ITEMS,EVENT} from './model.mjs';
-import {ANIMALS,FACILITIES,RECIPES,recipeSeconds} from './production.mjs';
+import {BASE_ANIMALS,FACILITIES,R06_RECIPES,recipeSeconds} from './production.mjs';
 const T=1800000000000;
 const act=(s,a,t=T)=>{const r=transition(s,a,t);assert.ok(r.ok,r.message);return r.state;};
 const deny=(s,a,t=T)=>{const raw=JSON.stringify(s),r=transition(s,a,t);assert.equal(r.ok,false,r.message);assert.equal(r.state,s);assert.equal(JSON.stringify(s),raw);};
@@ -15,7 +16,7 @@ test('garden costs exactly 200 once; applies to all six crops including already 
  assert.equal(s.harvested,22);assert.deepEqual(restore(backup(s,T)),s);assert.throws(()=>validate({...s,gardenImproved:1}));
 });
 test('all livestock expansions cost 250 once, require tier 2, retain feed and time, yield four',()=>{
- for(const [id,d] of Object.entries(ANIMALS)){
+ for(const [id,d] of Object.entries(BASE_ANIMALS)){
   let s=rich();deny(s,{type:'expand-animal',id});s=tier2(s,'animal',id);s.inventory[d.feed]=3;
   s=act(s,{type:'feed',id});deny(s,{type:'expand-animal',id});s=act(s,{type:'collect-animal',id},T+d.seconds*1000);assert.equal(s.inventory[d.goods],3);
   s.coins=249;deny(s,{type:'expand-animal',id});s.coins=250;s=act(s,{type:'expand-animal',id});assert.equal(s.coins,0);deny(s,{type:'expand-animal',id});deny(s,{type:'upgrade-animal',id});
@@ -26,10 +27,10 @@ test('all livestock expansions cost 250 once, require tier 2, retain feed and ti
 test('workshop expansion prices and prerequisites; every recipe accepts 1 or 2 batches with exact ingredients, same timer and one collection',()=>{
  for(const [id,f] of Object.entries(FACILITIES)){
   let s=rich();deny(s,{type:'expand-facility',id});s=tier2(s,'facility',id);
-  const [recipe,r]=Object.entries(RECIPES).find(([,r])=>r.facility===id);for(const [k,n] of Object.entries(r.needs))s.inventory[k]=2*n;
+  const [recipe,r]=Object.entries(R06_RECIPES).find(([,r])=>r.facility===id);for(const [k,n] of Object.entries(r.needs))s.inventory[k]=2*n;
   deny(s,{type:'produce',id,recipe,quantity:2});s=act(s,{type:'produce',id,recipe,quantity:1});deny(s,{type:'expand-facility',id});s=act(s,{type:'collect-product',id},T+recipeSeconds(r,2)*1000);
   s.coins=f.expansion-1;deny(s,{type:'expand-facility',id});s.coins=f.expansion;s=act(s,{type:'expand-facility',id});assert.equal(s.coins,0);deny(s,{type:'expand-facility',id});deny(s,{type:'upgrade-facility',id});
-  for(const [recipe,r] of Object.entries(RECIPES).filter(([key,r])=>r.facility===id&&!['orchard-crumble','peach-tart','passionfruit-smoothie'].includes(key))){
+  for(const [recipe,r] of Object.entries(R06_RECIPES).filter(([key,r])=>r.facility===id&&!['orchard-crumble','peach-tart','passionfruit-smoothie'].includes(key))){
    for(const quantity of [1,2]){
     for(const [k,n] of Object.entries(r.needs))s.inventory[k]=n*quantity;
     for(const bad of [0,3,-1,1.5,'2',null])deny(s,{type:'produce',id,recipe,quantity:bad});
@@ -43,11 +44,11 @@ test('workshop expansion prices and prerequisites; every recipe accepts 1 or 2 b
  }
 });
 test('v3 migration preserves exact board, crop, inventory, coins, animal and single-batch job timestamps; invalid data and quota protected',()=>{
- let old=rich();old=act(old,{type:'start-event',eventSerial:currentEvent(old).serial});old=act(old,{type:'harvest',index:0});old=act(old,{type:'give',eventSerial:1,id:'wheat',quantity:1});old=tier2(old,'facility','bakery');old.inventory.wheat=3;old.inventory.chard=1;old=act(old,{type:'feed',id:'chicken'});old=act(old,{type:'produce',id:'bakery',recipe:'bread'});old.version=3;delete old.orchard;old.inventory=Object.fromEntries(legacyItemIds.map(id=>[id,old.inventory[id]]));delete old.gardenImproved;delete old.facilities.bakery.job.quantity;
+ let old=rich();old=act(old,{type:'start-event',eventSerial:currentEvent(old).serial});old=act(old,{type:'harvest',index:0});old=act(old,{type:'give',eventSerial:1,id:'wheat',quantity:1});old=tier2(old,'facility','bakery');old.inventory.wheat=3;old.inventory.chard=1;old=act(old,{type:'feed',id:'chicken'});old=act(old,{type:'produce',id:'bakery',recipe:'bread'});old=beforeFiber(old);old.version=3;delete old.orchard;old.inventory=Object.fromEntries(legacyItemIds.map(id=>[id,old.inventory[id]]));delete old.gardenImproved;delete old.facilities.bakery.job.quantity;
  const raw=JSON.stringify(old);let stored=raw,writes=0;
  const store={getItem:()=>stored,setItem:(k,v)=>{assert.equal(k,KEY);stored=v;writes++;}};
- let s=openStore(store,T).state;assert.equal(writes,1);assert.equal(s.version,10);assert.equal(s.gardenImproved,false);
- for(const key of ['coins','inventory','beds','board','animals','visits','harvested','sold'])assert.deepEqual(key==='inventory'?Object.fromEntries(legacyItemIds.map(id=>[id,s.inventory[id]])):s[key],old[key]);
+ let s=openStore(store,T).state;assert.equal(writes,1);assert.equal(s.version,11);assert.equal(s.gardenImproved,false);
+ for(const key of ['coins','inventory','beds','board','animals','visits','harvested','sold'])assert.deepEqual(key==='inventory'?Object.fromEntries(legacyItemIds.map(id=>[id,s.inventory[id]])):beforeFiber(s)[key],old[key]);
  assert.deepEqual(s.facilities.bakery.job,{...old.facilities.bakery.job,quantity:1});
  assert.deepEqual(openStore(store,T).state,s);assert.equal(writes,1);assert.deepEqual(restore({app:'little-field-farm-redesign',format:1,data:old}),s);
  const invalid=structuredClone(old);invalid.facilities.bakery.level=3;assert.throws(()=>migrate(invalid));invalid.facilities.bakery.level=2;invalid.facilities.bakery.job.finish++;assert.throws(()=>migrate(invalid));
@@ -56,8 +57,8 @@ test('v3 migration preserves exact board, crop, inventory, coins, animal and sin
  s=act(s,{type:'collect-product',id:'bakery'},T+45000);assert.equal(s.inventory.bread,1);deny(s,{type:'collect-product',id:'bakery'},T+45000);
 });
 test('new upgrades cost 1950 total; upgraded harvest and goods contribute to existing event with unchanged rewards',()=>{
- let s=rich();for(const id of Object.keys(ANIMALS))s=tier2(s,'animal',id);for(const id of Object.keys(FACILITIES))s=tier2(s,'facility',id);const coins=s.coins;
- s=act(s,{type:'upgrade-garden'});for(const id of Object.keys(ANIMALS))s=act(s,{type:'expand-animal',id});for(const id of Object.keys(FACILITIES))s=act(s,{type:'expand-facility',id});assert.equal(coins-s.coins,1950);
+ let s=rich();for(const id of Object.keys(BASE_ANIMALS))s=tier2(s,'animal',id);for(const id of Object.keys(FACILITIES))s=tier2(s,'facility',id);const coins=s.coins;
+ s=act(s,{type:'upgrade-garden'});for(const id of Object.keys(BASE_ANIMALS))s=act(s,{type:'expand-animal',id});for(const id of Object.keys(FACILITIES))s=act(s,{type:'expand-facility',id});assert.equal(coins-s.coins,1950);
  s=act(s,{type:'start-event',eventSerial:1});s=act(s,{type:'harvest',index:0});s=act(s,{type:'harvest',index:1});s=act(s,{type:'plant',index:0,id:'wheat'});s=act(s,{type:'plant',index:2,id:'pineapple'});s=act(s,{type:'harvest',index:0},T+65000);s=act(s,{type:'harvest',index:2},T+65000);
  const before=s.coins;for(const [id,quantity] of Object.entries(EVENT.needs))s=act(s,{type:'give',id,quantity,eventSerial:1},T+65000);
  assert.equal(s.coins-before,Object.entries(EVENT.needs).reduce((n,[id,q])=>n+q*ITEMS[id].price,0)+EVENT.midReward+EVENT.fullReward);

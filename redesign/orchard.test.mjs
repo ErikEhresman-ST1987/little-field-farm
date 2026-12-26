@@ -1,3 +1,4 @@
+import {beforeFiber} from './test-fixtures.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fresh,transition,validate,restore,backup,migrate,legacyItemIds,currentEvent,EVENTS,openStore,KEY} from './model.mjs';
@@ -31,13 +32,13 @@ test('all six recipes use harvested orchard ingredients, equipment speed and exa
  }}
 });
 test('70 configurations: orchard prerequisites checked recursively and full rotation covers all',()=>{
- assert.equal(TYPES.filter(d=>d.type!=='community-picnic').length,14);assert.equal(Object.values(EVENTS).filter(d=>d.type!=='community-picnic').length,70);let s=rich();assert.ok(!canSupply(s,'apple'));s=act(s,{type:'buy-orchard'});assert.ok(!canSupply(s,'apple-pie'));s=act(s,{type:'plant-tree',id:'apple'});assert.ok(canSupply(s,'apple-pie'));assert.ok(!canSupply(s,'mango-smoothie'));
+ assert.equal(TYPES.filter(d=>d.type!=='community-picnic').length,14);assert.equal(Object.values(EVENTS).filter(d=>d.type!=='community-picnic'&&!/^craft-(?:[6-9]|10)$/.test(d.id)).length,70);let s=rich();assert.ok(!canSupply(s,'apple'));s=act(s,{type:'buy-orchard'});assert.ok(!canSupply(s,'apple-pie'));s=act(s,{type:'plant-tree',id:'apple'});assert.ok(canSupply(s,'apple-pie'));assert.ok(!canSupply(s,'mango-smoothie'));
  s=full();const seen=new Set(),recent=[];for(let n=0;n<280;n++){const e=currentEvent(s),d=EVENTS[e.id];assert.ok(eligible(s,d)||e.id==='welcome-harvest');assert.ok(!recent.slice(-3).includes(d.type));recent.push(d.type);seen.add(e.id);s=act(s,{type:'pass-event',eventSerial:e.serial});}
  assert.equal(seen.size,70);
 });
 test('v4 in-progress save migrates without loss; invalid shapes and failed writes protected',()=>{
- let old=rich();old=act(old,{type:'start-event',eventSerial:1});old=act(old,{type:'upgrade-facility',id:'bakery'});old=act(old,{type:'expand-facility',id:'bakery'});old.inventory.wheat=6;old=act(old,{type:'produce',id:'bakery',recipe:'bread',quantity:2});old.version=4;delete old.orchard;old.inventory=Object.fromEntries(legacyItemIds.map(id=>[id,old.inventory[id]]));const s=migrate(old);
- assert.equal(s.version,10);assert.equal(s.orchard.owned,false);for(const k of ['coins','board','facilities','animals','beds','visits','harvested','sold'])assert.deepEqual(s[k],old[k]);for(const id of legacyItemIds)assert.equal(s.inventory[id],old.inventory[id]);for(const id of [...TREE_IDS,...Object.keys(ORCHARD_RECIPES)])assert.equal(s.inventory[id],0);
+ let old=rich();old=act(old,{type:'start-event',eventSerial:1});old=act(old,{type:'upgrade-facility',id:'bakery'});old=act(old,{type:'expand-facility',id:'bakery'});old.inventory.wheat=6;old=act(old,{type:'produce',id:'bakery',recipe:'bread',quantity:2});old=beforeFiber(old);old.version=4;delete old.orchard;old.inventory=Object.fromEntries(legacyItemIds.map(id=>[id,old.inventory[id]]));const s=migrate(old);
+ assert.equal(s.version,11);assert.equal(s.orchard.owned,false);for(const k of ['coins','board','facilities','animals','beds','visits','harvested','sold'])assert.deepEqual(beforeFiber(s)[k],old[k]);for(const id of legacyItemIds)assert.equal(s.inventory[id],old.inventory[id]);for(const id of [...TREE_IDS,...Object.keys(ORCHARD_RECIPES)])assert.equal(s.inventory[id],0);
  const broken=structuredClone(s);broken.orchard.trees.apple={startedAt:T,first:true};assert.throws(()=>validate(broken));const bytes=JSON.stringify(old),storage={getItem:k=>k===KEY?bytes:null,setItem:()=>{throw Error('quota');}};assert.equal(openStore(storage,T).state,null);
 });
 test('all orchard artwork distinct and growth stages change',()=>{assert.equal(new Set(TREE_IDS.map(id=>orchardTreeArt(id,'ready'))).size,6);for(const id of TREE_IDS)assert.equal(new Set(['empty','establishing','regrowing','ready'].map(stage=>orchardTreeArt(id,stage))).size,4);assert.equal(new Set([...TREE_IDS,...Object.keys(ORCHARD_RECIPES)].map(orchardItemArt)).size,12);});

@@ -1,3 +1,4 @@
+import {FIBER_ADVENTURE,FIBER_ITEMS,FIBER_REQUIREMENTS} from './fiber.mjs';
 import {festivalEligible} from './festival.mjs';
 // R05: bounded character adventures. Model owns transactions and persistence.
 export const SPECIAL_ITEMS={passionfruit:'keiko','passionfruit-smoothie':'keiko','orchard-crumble':'juliette','peach-tart':'juliette'};
@@ -25,7 +26,11 @@ export const ADVENTURES={
   {title:'Fill the first shipment',needs:{bread:4,'almond-pastries':2,scarf:2},line:'Our customers are interested! Prepare a shipment of these finished goods.'}],
   reward:'Eight rotating commercial contracts at a 25% premium and three personal requests.',ending:'The shipment was a success! I’ll keep specialty contracts available for you.'}
 };
+export const INTRO_ADVENTURE_IDS=Object.keys(ADVENTURES);
+ADVENTURES.fiber=FIBER_ADVENTURE;
 export const ADVENTURE_IDS=Object.keys(ADVENTURES);
+export const adventureHost=id=>id==='fiber'?'felix':id;
+const threshold=id=>id==='fiber'?15:5;
 export const WAIT_MS=3600000, WAIT_DELIVERIES=10;
 export const CONTRACTS=[
  {title:'Bakery shipment',needs:{bread:5,'almond-pastries':2}},
@@ -37,17 +42,23 @@ export const CONTRACTS=[
  {title:'Orchard specialty boxes',needs:{almond:6,peach:6,'almond-pastries':2}},
  {title:'Market assortment',needs:{'peach-preserves':2,scarf:1,cheese:3}}
 ];
+export const FIBER_CONTRACTS=[
+ {title:'Handmade hats',needs:{'knitted-hat':2,yarn:2}},
+ {title:'Mohair clothing shipment',needs:{'mohair-sweater':2,'mohair-yarn':1}},
+ {title:'Alpaca home goods shipment',needs:{'alpaca-blanket':2,'alpaca-yarn':1}}
+];
+const ALL_CONTRACTS=[...CONTRACTS,...FIBER_CONTRACTS];
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const rec=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
 const int=(v,min=0,max=1e9)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
-export const totalDeliveries=s=>ADVENTURE_IDS.reduce((n,id)=>n+s.neighbors[id].completed,0);
+export const totalDeliveries=s=>INTRO_ADVENTURE_IDS.reduce((n,id)=>n+s.neighbors[id].completed,0);
 export const completedAdventure=(s,id)=>s.opportunities?.progress[id]?.done===true;
-export const itemUnlocked=(s,id,trial=false)=>!own(SPECIAL_ITEMS,id)||completedAdventure(s,SPECIAL_ITEMS[id])||(trial&&s.opportunities?.progress[SPECIAL_ITEMS[id]]?.stage>=1);
+export const itemUnlocked=(s,id,trial=false)=>FIBER_ITEMS.includes(id)?completedAdventure(s,'fiber')&&(!FIBER_REQUIREMENTS[id]||!!s.animals?.[FIBER_REQUIREMENTS[id]]?.level):!own(SPECIAL_ITEMS,id)||completedAdventure(s,SPECIAL_ITEMS[id])||(trial&&s.opportunities?.progress[SPECIAL_ITEMS[id]]?.stage>=1);
 export const freshOpportunities=()=>({active:null,serial:0,last:null,progress:Object.fromEntries(ADVENTURE_IDS.map(id=>[id,{stage:0,done:false,offers:0}])),contract:null});
 export function opportunityCandidate(s,now,canSupply){
  const o=s.opportunities;if(o.active||s.festival?.active||o.last&&(now<o.last.at+WAIT_MS||totalDeliveries(s)<o.last.deliveries+WAIT_DELIVERIES))return null;
  const options=ADVENTURE_IDS.filter(id=>{
-  const p=o.progress[id];return !p.done&&s.neighbors[id].completed>=5&&ADVENTURES[id].steps.every(step=>Object.keys(step.needs).every(k=>SPECIAL_ITEMS[k]===id||canSupply(s,k)))&&
+  const p=o.progress[id];return !p.done&&s.neighbors[adventureHost(id)].completed>=threshold(id)&&(id!=='fiber'||completedAdventure(s,'felix'))&&ADVENTURES[id].steps.every(step=>Object.keys(step.needs).every(k=>SPECIAL_ITEMS[k]===id||canSupply(s,k)))&&
   (id!=='keiko'||canSupply(s,'milk')&&s.facilities.creamery.level>0);
  });
  const next=options.sort((a,b)=>o.progress[a].offers-o.progress[b].offers)[0];
@@ -64,7 +75,14 @@ export function offerOpportunity(s,now,canSupply){
 export function finishWindow(s,now){s.opportunities.active=null;s.opportunities.last={at:now,deliveries:totalDeliveries(s)};}
 export const hasGoods=(s,needs)=>Object.entries(needs).every(([k,q])=>s.inventory[k]>=q);
 export const contractReward=(c,items)=>Math.ceil(Object.entries(c.needs).reduce((n,[k,q])=>n+items[k].price*q,0)*1.25);
-export const currentContract=s=>s.opportunities?.contract?CONTRACTS[(s.opportunities.contract.serial-1)%CONTRACTS.length]:null;
+export const currentContract=s=>s.opportunities?.contract?ALL_CONTRACTS[s.opportunities.contract.index??((s.opportunities.contract.serial-1)%CONTRACTS.length)]:null;
+export function nextContract(s,canSupply){
+ const c=s.opportunities.contract;
+ do{c.index=(c.index+1)%ALL_CONTRACTS.length;}while(c.index>=CONTRACTS.length&&!Object.keys(ALL_CONTRACTS[c.index].needs).every(k=>canSupply(s,k)));
+ c.serial++;
+}
+export const contractEligible=(s,canSupply)=>!s.opportunities.contract||s.opportunities.contract.index<CONTRACTS.length||Object.keys(currentContract(s).needs).every(k=>canSupply(s,k));
+
 export function validateOpportunities(s){
  const o=s.opportunities;
  if(!rec(o)||!int(o.serial)||!rec(o.progress)||Object.keys(o.progress).length!==ADVENTURE_IDS.length||
@@ -73,15 +91,16 @@ export function validateOpportunities(s){
  const progress=Object.fromEntries(ADVENTURE_IDS.map(id=>{
   const p=o.progress[id],count=ADVENTURES[id].steps.length;
   if(!rec(p)||!int(p.stage,0,count)||typeof p.done!=='boolean'||p.done!==(p.stage===count)||!int(p.offers,0,o.serial)||
-   (p.stage>0&&!p.offers)||(p.offers>0&&s.neighbors[id].completed<5))throw Error('Invalid adventure progress.');
+   (p.stage>0&&!p.offers)||(p.offers>0&&s.neighbors[adventureHost(id)].completed<threshold(id)))throw Error('Invalid adventure progress.');
   return [id,{stage:p.stage,done:p.done,offers:p.offers}];
  }));
+ if(progress.fiber.offers&&!progress.felix.done)throw Error('Invalid fiber adventure prerequisite.');
  if(Object.values(progress).reduce((n,p)=>n+p.offers,0)!==o.serial||
   (o.active!==null&&(!progress[o.active].offers||progress[o.active].done))||
   (o.serial===0&&(o.active!==null||o.last!==null))||
   (o.serial>0&&o.active===null&&!o.last)||
   (o.serial>1&&!o.last))throw Error('Invalid adventure offer.');
  const c=o.contract;
- if(progress.felix.done?(!rec(c)||!int(c.serial,1)||!int(c.completed,0,c.serial-1)):c!==null)throw Error('Invalid commercial contract.');
- return {active:o.active,serial:o.serial,last:o.last?{at:o.last.at,deliveries:o.last.deliveries}:null,progress,contract:c?{serial:c.serial,completed:c.completed}:null};
+ if(progress.felix.done?(!rec(c)||!int(c.serial,1)||!int(c.completed,0,c.serial-1)||!int(c.index,0,ALL_CONTRACTS.length-1)):c!==null)throw Error('Invalid commercial contract.');
+ return {active:o.active,serial:o.serial,last:o.last?{at:o.last.at,deliveries:o.last.deliveries}:null,progress,contract:c?{serial:c.serial,completed:c.completed,index:c.index}:null};
 }

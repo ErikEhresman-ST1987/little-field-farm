@@ -1,12 +1,14 @@
+import {FIBER_ANIMALS,FIBER_RECIPES,FIBER_GOODS} from './fiber.mjs';
 import {SPECIAL_RECIPES} from './opportunities.mjs';
 import {ORCHARD_RECIPES} from './orchard.mjs';
 // Content definitions for the livestock and production expansion. All quantities
 // and actions are validated by model.mjs; scene navigation is presentation only.
-export const ANIMALS={
+export const BASE_ANIMALS={
  chicken:{name:'Chickens',feed:'chard',goods:'eggs',seconds:60,yield:2,cost:0,upgrade:45,expansion:250},
  cow:{name:'Cows',feed:'wheat',goods:'milk',seconds:90,yield:2,cost:60,upgrade:65,expansion:250},
  sheep:{name:'Sheep',feed:'wheat',goods:'wool',seconds:90,yield:2,cost:45,upgrade:55,expansion:250}
 };
+export const ANIMALS={...BASE_ANIMALS,...FIBER_ANIMALS};
 export const FACILITIES={
  bakery:{name:'Farm bakery',cost:0,upgrade:60,expansion:350},
  creamery:{name:'Creamery & smoothies',cost:50,upgrade:65,expansion:350},
@@ -23,11 +25,13 @@ export const LEGACY_RECIPES={
  scarf:{name:'Knitted scarf',facility:'textile',needs:{yarn:2},seconds:90,price:72,usage:'Gifts & market'}
 };
 export const R04_RECIPES={...LEGACY_RECIPES,...ORCHARD_RECIPES};
-export const RECIPES={...R04_RECIPES,...SPECIAL_RECIPES};
+export const R06_RECIPES={...R04_RECIPES,...SPECIAL_RECIPES};
+export const RECIPES={...R06_RECIPES,...FIBER_RECIPES};
 export const GOODS={
  eggs:{name:'Eggs',price:7,usage:'Bakery & breakfast'},
  milk:{name:'Milk',price:9,usage:'Creamery, smoothies & bakery'},
  wool:{name:'Wool',price:9,usage:'Textile workshop'},
+ ...FIBER_GOODS,
  ...Object.fromEntries(Object.entries(RECIPES).map(([id,r])=>[id,{name:r.name,price:r.price,usage:r.usage}]))
 };
 export const BREAKFAST={id:'community-breakfast',name:'Community Breakfast',days:4,needs:{eggs:2,bread:2,'strawberry-smoothie':1,'dragonfruit-smoothie':1},middle:3,midReward:30,fullReward:65};

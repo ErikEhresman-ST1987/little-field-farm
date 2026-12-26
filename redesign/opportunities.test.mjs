@@ -1,7 +1,8 @@
+import {beforeFiber} from './test-fixtures.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fresh,transition,validate,migrate,restore,backup,openStore,ITEMS,CROPS,priorItemIds,EVENTS,KEY} from './model.mjs';
-import {ADVENTURES,ADVENTURE_IDS,WAIT_MS,SPECIAL_RECIPES,SPECIAL_ITEMS,CONTRACTS,currentContract,contractReward,itemUnlocked,totalDeliveries} from './opportunities.mjs';
+import {ADVENTURES,INTRO_ADVENTURE_IDS,WAIT_MS,SPECIAL_RECIPES,SPECIAL_ITEMS,CONTRACTS,currentContract,contractReward,itemUnlocked,totalDeliveries} from './opportunities.mjs';
 import {TREE_IDS} from './orchard.mjs';
 import {RECIPES,recipeSeconds} from './production.mjs';
 import {canSupply,eligible} from './events.mjs';
@@ -19,7 +20,7 @@ function step(s,t=T){const a=stepAction(s),d=ADVENTURES[a.id].steps[a.stage];s=s
 function offer(id){let s=mature();s=deliver(s,id,5);return advance(s);}
 test('five personal deliveries plus all prerequisites, only one offer, fair deferral, both pacing gates and no decay',()=>{
  let s=fresh(T);s=deliver(s,'juliette',5);assert.equal(advance(s).opportunities.active,null);
- s=mature();for(const id of ADVENTURE_IDS)s=deliver(s,id,5);s=advance(s);assert.equal(s.opportunities.active,'juliette');assert.equal(advance(s,T+WAIT_MS*10),s);
+ s=mature();for(const id of INTRO_ADVENTURE_IDS)s=deliver(s,id,5);s=advance(s);assert.equal(s.opportunities.active,'juliette');assert.equal(advance(s,T+WAIT_MS*10),s);
  s=step(s);assert.equal(s.opportunities.progress.juliette.stage,1);const old=stepAction(s);s=act(s,stepAction(s,'defer-adventure'));assert.equal(s.opportunities.active,null);assert.equal(s.opportunities.progress.juliette.stage,1);
  deny(s,old,T+WAIT_MS);assert.equal(advance(s,T+WAIT_MS).opportunities.active,null);s=deliver(s,'andy',10);assert.equal(advance(s,T+WAIT_MS-1).opportunities.active,null);s=advance(s,T+WAIT_MS);assert.equal(s.opportunities.active,'andy');
  for(const next of ['keiko','felix','juliette']){s=act(s,stepAction(s,'defer-adventure'),T+WAIT_MS*s.opportunities.serial);s=deliver(s,'andy',10);s=advance(s,s.opportunities.last.at+WAIT_MS);assert.equal(s.opportunities.active,next);}
@@ -56,17 +57,17 @@ test('Felix contract rotation and exact premium, no friendship/pacing increments
  const coins=s.coins,serial=s.opportunities.contract.serial;s=act(s,{type:'pass-contract',contractSerial:serial});assert.equal(s.coins,coins);assert.equal(s.opportunities.contract.completed,8);assert.deepEqual(restore(backup(s,T)),s);
 });
 test('R04 schema 6 migration preserves exact data and active jobs/events; invalid or failed save leaves bytes',()=>{
- let s=mature();s=deliver(s,'juliette',5);s=act(s,{type:'start-event',eventSerial:1});s.inventory.wheat=6;s=act(s,{type:'produce',id:'bakery',recipe:'bread'});const old={...s,version:6,inventory:Object.fromEntries(priorItemIds.map(id=>[id,s.inventory[id]]))};delete old.opportunities;
- s=migrate(old);for(const key of Object.keys(old).filter(k=>!['version','inventory'].includes(k)))assert.deepEqual(s[key],old[key],key);for(const id of priorItemIds)assert.equal(s.inventory[id],old.inventory[id]);for(const id of Object.keys(SPECIAL_ITEMS))assert.equal(s.inventory[id],0);
+ let s=mature();s=deliver(s,'juliette',5);s=act(s,{type:'start-event',eventSerial:1});s.inventory.wheat=6;s=act(s,{type:'produce',id:'bakery',recipe:'bread'});const old={...beforeFiber(s),version:6,inventory:Object.fromEntries(priorItemIds.map(id=>[id,s.inventory[id]]))};delete old.opportunities;
+ s=migrate(old);for(const key of Object.keys(old).filter(k=>!['version','inventory'].includes(k)))assert.deepEqual(beforeFiber(s)[key],old[key],key);for(const id of priorItemIds)assert.equal(s.inventory[id],old.inventory[id]);for(const id of Object.keys(SPECIAL_ITEMS))assert.equal(s.inventory[id],0);
  assert.equal(s.opportunities.active,null);s=advance(s);assert.equal(s.opportunities.active,'juliette');
  const raw=JSON.stringify(old);let bytes=raw,fail=true;const storage={getItem:()=>bytes,setItem:(k,v)=>{if(fail)throw Error('quota');bytes=v;}};
- assert.equal(openStore(storage,T).state,null);assert.equal(bytes,raw);fail=false;const st=openStore(storage,T);assert.equal(st.state.version,10);const before=bytes;fail=true;assert.throws(()=>st.save(step(s)));assert.equal(bytes,before);
+ assert.equal(openStore(storage,T).state,null);assert.equal(bytes,raw);fail=false;const st=openStore(storage,T);assert.equal(st.state.version,11);const before=bytes;fail=true;assert.throws(()=>st.save(step(s)));assert.equal(bytes,before);
  for(const edit of [v=>v.opportunities.progress.juliette.done=true,v=>v.opportunities.serial++,v=>v.opportunities.active='invalid',v=>v.inventory.passionfruit=1,v=>v.opportunities.contract={serial:1,completed:0}]){const bad=structuredClone(s);edit(bad);assert.throws(()=>validate(bad));}
 });
 test('approved values, positive recipe margins, exactly 12 gated requests, new icons differentiated',()=>{
  assert.deepEqual([CROPS.passionfruit.cost,CROPS.passionfruit.price,CROPS.passionfruit.seconds,CROPS.passionfruit.yield],[5,14,90,2]);
  for(const r of Object.values(SPECIAL_RECIPES))assert.ok(r.price>Object.entries(r.needs).reduce((n,[k,q])=>n+ITEMS[k].price*q,0));
- for(const id of ADVENTURE_IDS)assert.equal(Object.values(REQUESTS[id]).filter(d=>d.adventure===id).length,3);
+ for(const id of INTRO_ADVENTURE_IDS)assert.equal(Object.values(REQUESTS[id]).filter(d=>d.adventure===id).length,3);
  assert.equal(new Set(Object.keys(SPECIAL_ITEMS).map(itemArt)).size,4);assert.equal(new Set([1,2,3].map(stage=>plotArt('passionfruit',stage))).size,3);
 });
 test('R05 offline shell installs complete module graph and serves cached navigation/module without network',async()=>{
@@ -80,7 +81,7 @@ test('R05 offline shell installs complete module graph and serves cached navigat
  let pending;registered.install({waitUntil:p=>pending=p});await pending;
  for(const [path,src] of cached){if(path.endsWith('.mjs'))for(const m of src.matchAll(/from ['"](.+?)['"]/g))assert.ok(cached.has(m[1]),m[1]);}
  assert.ok(cached.has('./opportunities.mjs'));registered.activate({waitUntil:p=>pending=p});await pending;assert.deepEqual(removed,['little-field-farm-redesign-shell-r06-1']);
- for(const [pathname,mode,expected] of [['','navigate','R06b preview'],['opportunities.mjs','cors','A Taste of the Orchard']]){
+ for(const [pathname,mode,expected] of [['','navigate','R07 preview'],['opportunities.mjs','cors','A Taste of the Orchard']]){
   registered.fetch({request:{method:'GET',mode,url:self.registration.scope+pathname},respondWith:p=>pending=p});assert.ok((await pending).includes(expected));
  }
 });

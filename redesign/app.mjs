@@ -1,5 +1,6 @@
+import {FIBER_PASTURE_COST,FIBER_ANIMALS} from './fiber.mjs';
 import {FESTIVAL_PREP,EXHIBITS} from './festival.mjs';
-import {ADVENTURES,itemUnlocked,opportunityCandidate,hasGoods,currentContract,contractReward} from './opportunities.mjs';
+import {ADVENTURES,itemUnlocked,opportunityCandidate,hasGoods,currentContract,contractReward,completedAdventure,adventureHost} from './opportunities.mjs';
 import {NEIGHBOR_IDS,currentRequest,requestReady,requestReward,relationship,nextRelationship,milestoneGift,thanks} from './neighbors.mjs';
 import {ORCHARD_COST,TREES,TREE_IDS,ORCHARD_RECIPES,treePhase,treeYield,TREE_LIFESPAN,RENEWAL_NOTICE,replacementCost,harvestsRemaining} from './orchard.mjs';
 import {orchardTreeArt} from './orchard-art.mjs';
@@ -9,10 +10,10 @@ import {ZONES,canTravel,zoneLandscape} from './zones.mjs';
 import {ANIMALS,FACILITIES,RECIPES,jobPhase,animalYield,recipeSeconds,batchCapacity,SLOT_COSTS,workshopStatus} from './production.mjs';
 import {LEVELS,canSupply} from './events.mjs';
 const $=id=>document.getElementById(id);
-const byArea={crops:'Kitchen garden',stand:'Farm stand',barn:'Storage barn',arrival:'Arrival & neighbors',festival:'Harvest Festival',event:'Event board',house:'Farmhouse','orchard-land':'Orchard land',...Object.fromEntries(Object.entries(TREES).map(([id,d])=>[id,d.tree])),...Object.fromEntries(Object.entries({...ANIMALS,...FACILITIES}).map(([id,d])=>[id,d.name]))};
+const byArea={crops:'Kitchen garden',stand:'Farm stand',barn:'Storage barn',arrival:'Arrival & neighbors',festival:'Harvest Festival',event:'Event board',house:'Farmhouse','orchard-land':'Orchard land','fiber-land':'Fiber Pasture',...Object.fromEntries(Object.entries(TREES).map(([id,d])=>[id,d.tree])),...Object.fromEntries(Object.entries({...ANIMALS,...FACILITIES}).map(([id,d])=>[id,d.name]))};
 let store,state,area=null,selected=0,person='juliette',lastEvent='',timer=null;
 let layout=null,returnTarget=null,zone='home',sceneSignature='',legacyChoice=null;
-const zoneNames={home:'Home Farm',pasture:'Livestock farm',workshops:'Production yard',orchard:'Orchard'};
+const zoneNames={home:'Home Farm',pasture:'Livestock farm',workshops:'Production yard',orchard:'Orchard','fiber-pasture':'Fiber Pasture'};
 const portraitQuery=matchMedia('(orientation: portrait)');
 const dialog=$('context');
 const time=()=>Date.now();
@@ -77,7 +78,7 @@ function pick(index,trigger){
 function rectStyle(p,sc){return 'left:'+p.x/sc.w*100+'%;top:'+p.y/sc.h*100+'%;width:'+p.w/sc.w*100+'%;height:'+p.h/sc.h*100+'%';}
 function initScene(){
  const next=portraitQuery.matches?'portrait':'wide';
- const sig=zone+':'+next+':'+(zone==='pasture'&&state?Object.values(state.animals).map(a=>!!a.level).join(''):'');
+ const sig=zone+':'+next+':'+((zone==='pasture'||zone==='fiber-pasture')&&state?Object.values(state.animals).map(a=>!!a.level).join(''):'');
  if(sig===sceneSignature)return;
  sceneSignature=sig;layout=next;
  const sc=zone==='home'?SCENES[layout]:ZONES[zone][layout];
@@ -90,6 +91,7 @@ function initScene(){
 }
 function travel(to){
  if(!state||!canTravel(zone,to))return;
+ if(to==='fiber-pasture'&&!state.fiberPasture){areaTo('fiber-land',document.querySelector('[data-destination="fiber-pasture"]'));return;}
  if(to==='orchard'&&!state.orchard.owned){areaTo('orchard-land',document.querySelector('[data-destination="orchard"]'));return;}
  const previous=zone;closePanel();zone=to;initScene();tell('');window.scrollTo(0,0);
  const back=document.querySelector('[data-destination="'+previous+'"]');
@@ -97,6 +99,7 @@ function travel(to){
 }
 function updateMap(){
  if(!state)return;
+ const fiberGate=document.querySelector('.hotspot[data-destination="fiber-pasture"]');if(fiberGate){const label=state.fiberPasture?'':completedAdventure(state,'fiber')?'Buy · '+FIBER_PASTURE_COST:'Ask Felix';const status=fiberGate.querySelector('.map-status');status.textContent=label;status.hidden=!label;fiberGate.setAttribute('aria-label','Fiber Pasture'+(label?', '+label:''));}
  const gate=document.querySelector('.hotspot[data-destination="orchard"]');if(gate){const label=state.orchard.owned?'':'Buy land · '+ORCHARD_COST;const status=gate.querySelector('.map-status');status.textContent=label;status.hidden=!label;gate.setAttribute('aria-label','Orchard'+(label?', '+label:''));}
  document.querySelectorAll('.hotspot[data-area]').forEach(el=>{
   const id=el.dataset.area,a=state.animals[id]||state.facilities[id],status=el.querySelector('.map-status');
@@ -143,7 +146,7 @@ function cropPanel(){
  return controls;
 }
 function stockRows(selling){
- const groups=[['Crops',ids.filter(id=>itemUnlocked(state,id,true))],['Animal goods',Object.values(ANIMALS).map(a=>a.goods)],...(state.orchard.owned?[['Orchard produce',TREE_IDS.filter(id=>state.orchard.trees[id])]]:[]),['Prepared goods',Object.keys(RECIPES).filter(id=>itemUnlocked(state,id,true)&&(!ORCHARD_RECIPES[id]||Object.keys(RECIPES[id].needs).every(k=>!TREES[k]||state.orchard.trees[k])))]];
+ const groups=[['Crops',ids.filter(id=>itemUnlocked(state,id,true))],['Animal goods',Object.values(ANIMALS).map(a=>a.goods).filter(id=>itemUnlocked(state,id,true))],...(state.orchard.owned?[['Orchard produce',TREE_IDS.filter(id=>state.orchard.trees[id])]]:[]),['Prepared goods',Object.keys(RECIPES).filter(id=>itemUnlocked(state,id,true)&&(!ORCHARD_RECIPES[id]||Object.keys(RECIPES[id].needs).every(k=>!TREES[k]||state.orchard.trees[k])))]];
  return groups.filter(([,keys])=>keys.length).map(([heading,keys])=>`<div class="inventory-heading">${heading}</div>`+keys.map(id=>{
   const c=ITEMS[id],q=state.inventory[id];
   return `<div class="rowline">${itemArt(id)}<div><strong>${c.name}</strong><span class="sub">${selling?q+' in barn · '+c.price+' coins each':c.usage}</span></div>${selling?`<div class="actions">${button('Sell 1','sell',`data-id="${id}" data-q="1"`,'outline',q<1)}${button('Sell all','sell',`data-id="${id}" data-q="${q}"`,'primary',q<1)}</div>`:`<strong>${q}</strong>`}</div>`;
@@ -154,14 +157,18 @@ function barnPanel(){const count=Object.values(state.inventory).reduce((a,b)=>a+
 function goodsNeeded(needs){
  return Object.entries(needs).map(([id,q])=>`<div class="rowline">${itemArt(id)}<div><strong>${ITEMS[id].name}</strong><span class="sub">${state.inventory[id]} in barn</span></div><strong class="request-count" data-ready="${state.inventory[id]>=q}">${Math.min(state.inventory[id],q)}/${q}</strong></div>`).join('');
 }
-function opportunityPanel(){
- const o=state.opportunities,p=o.progress[person],d=ADVENTURES[person];
+function adventurePanel(id){
+ const o=state.opportunities,p=o.progress[id],d=ADVENTURES[id];
  let html='';
- if(o.active===person){
-  const step=d.steps[p.stage],attrs=`data-id="${person}" data-adventure="${o.serial}" data-stage="${p.stage}"`,celebrate=!Object.keys(step.needs).length;
+ if(o.active===id){
+  const step=d.steps[p.stage],attrs=`data-id="${id}" data-adventure="${o.serial}" data-stage="${p.stage}"`,celebrate=!Object.keys(step.needs).length;
   html=`<section class="request-order adventure"><span class="sub">Special opportunity · Step ${p.stage+1} of ${d.steps.length}</span><h3>${d.title}</h3><p>${p.stage===0?d.intro:step.line}</p><strong>${step.title}</strong>${goodsNeeded(step.needs)}<p class="sub">Reward: ${d.reward} ${celebrate?'':'Goods are contributed toward the adventure, not sold.'}</p><div class="button-row">${button(celebrate?'Join the picnic':'Contribute goods','adventure-step',attrs,'primary',!hasGoods(state,step.needs))}${button('Defer for now','defer-adventure',attrs,'outline')}</div><span class="sub">No deadline. Deferring preserves progress.</span></section>`;
  }else if(p.done){html=`<div class="status-strip"><div><strong>✓ ${d.title}</strong><span class="sub">${d.ending}</span><span class="sub">${d.reward}</span></div></div>`;}
  else if(p.offers){html=`<div class="status-strip"><div><strong>${d.title} · Deferred</strong><span class="sub">Progress saved. This opportunity can return after more personal deliveries and time.</span></div></div>`;}
+ return html;
+}
+function opportunityPanel(){
+ const o=state.opportunities;let html=adventurePanel(person)+(person==='felix'?adventurePanel('fiber'):'');
  if(person==='felix'&&o.contract){
   const c=currentContract(state),attrs=`data-contract="${o.contract.serial}"`;
   html+=`<section class="request-order adventure"><span class="sub">Commercial contract · ${o.contract.completed} completed</span><div class="friendship-heading"><strong>${c.title}</strong><strong>${contractReward(c,ITEMS)} coins</strong></div>${goodsNeeded(c.needs)}<div class="button-row">${button('Deliver shipment','deliver-contract',attrs,'primary',!hasGoods(state,c.needs))}${button('Pass contract','pass-contract',attrs,'outline')}</div><span class="sub">Optional · no deadline · 25% above stand value. Separate from friendship.</span></section>`;
@@ -171,7 +178,7 @@ function opportunityPanel(){
 function arrivalPanel(){
  const n=state.neighbors[person],d=currentRequest(state,person),level=relationship(n.completed),next=nextRelationship(n.completed),gift=n.delivered&&milestoneGift(person,n.completed);
  const reward=requestReward(d,ITEMS),attrs=`data-id="${person}" data-request="${n.serial}"`;
- const residents=NEIGHBOR_IDS.map(id=>{const r=RESIDENTS[id],entry=state.neighbors[id],status=id==='andy'&&state.festival.active?'Harvest Festival':state.opportunities.active===id?'Special opportunity':entry.delivered?'Delivered':requestReady(state,id)?'Ready to deliver':'Request available';
+ const residents=NEIGHBOR_IDS.map(id=>{const r=RESIDENTS[id],entry=state.neighbors[id],status=id==='andy'&&state.festival.active?'Harvest Festival':adventureHost(state.opportunities.active)===id?'Special opportunity':entry.delivered?'Delivered':requestReady(state,id)?'Ready to deliver':'Request available';
   return `<button class="resident" data-action="visit" data-id="${id}" aria-pressed="${person===id}">${portrait(id)}<span><strong>${r.name}</strong><span class="sub">${r.role}</span><span class="request-status" data-ready="${status==='Ready to deliver'}">${status}</span></span></button>`;
  }).join('');
  const progress=next?`<div class="progress" role="progressbar" aria-label="Relationship progression" aria-valuemin="0" aria-valuemax="${next.at-level.at}" aria-valuenow="${n.completed-level.at}"><span style="width:${(n.completed-level.at)/(next.at-level.at)*100}%"></span></div><span class="sub">${next.at-n.completed} more to ${next.name}</span>`:'<span class="sub">Your friendship is flourishing.</span>';
@@ -229,7 +236,7 @@ function eventsPanel(){
 function animalPanel(){
  const d=ANIMALS[area],a=state.animals[area],p=jobPhase(a.job,time()),q=animalYield(d,a.level);
  if(!a.level)return `<p>Welcome ${d.name.toLowerCase()} to the pasture and turn ${ITEMS[d.feed].name.toLowerCase()} into ${ITEMS[d.goods].name.toLowerCase()}.</p>${button('Welcome '+d.name.toLowerCase()+' · '+d.cost+' coins','buy-animal',`data-id="${area}"`,'primary',state.coins<d.cost)}`;
- return `<div class="status-strip"><div><strong>${q} ${ITEMS[d.goods].name.toLowerCase()} per feeding</strong><span class="sub" id="job-time">${p.stage==='working'?when(p.left)+' until ready':p.stage==='ready'?'Ready to collect':'Ready to feed'}</span></div>${p.stage==='idle'?button('Feed 1 '+ITEMS[d.feed].name,'feed',`data-id="${area}"`,'primary',state.inventory[d.feed]<1):button('Collect '+q,'collect-animal',`data-id="${area}"`,'primary',p.stage!=='ready')}</div><p>${state.inventory[d.feed]} ${ITEMS[d.feed].name.toLowerCase()} in barn. One feeding produces goods in ${when(d.seconds)}; no feeding penalties.</p><p>${state.inventory[d.goods]} ${ITEMS[d.goods].name.toLowerCase()} stored.</p>${a.level===1?button('Improve shelter · '+d.upgrade+' coins','upgrade-animal',`data-id="${area}"`,'outline',!!a.job||state.coins<d.upgrade)+'<p>Improvement yields one extra item each feeding.</p>':a.level===2?button('Expand shelter · '+d.expansion+' coins','expand-animal',`data-id="${area}"`,'outline',!!a.job||state.coins<d.expansion)+'<p>Produces 4 items per feeding, with the same feed and time.</p>':'<p>Shelter expanded · 4 items per feeding.</p>'}`;
+ return `<div class="status-strip"><div><strong>${q} ${ITEMS[d.goods].name.toLowerCase()} per feeding</strong><span class="sub" id="job-time">${p.stage==='working'?when(p.left)+' until ready':p.stage==='ready'?'Ready to collect':'Ready to feed'}</span></div>${p.stage==='idle'?button('Feed 1 '+ITEMS[d.feed].name,'feed',`data-id="${area}"`,'primary',state.inventory[d.feed]<1):button((FIBER_ANIMALS[area]?'Shear · collect ':'Collect ')+q,'collect-animal',`data-id="${area}"`,'primary',p.stage!=='ready')}</div><p>${state.inventory[d.feed]} ${ITEMS[d.feed].name.toLowerCase()} in barn. One feeding produces goods in ${when(d.seconds)}; no feeding penalties.</p><p>${state.inventory[d.goods]} ${ITEMS[d.goods].name.toLowerCase()} stored.</p>${a.level===1?button('Improve shelter · '+d.upgrade+' coins','upgrade-animal',`data-id="${area}"`,'outline',!!a.job||state.coins<d.upgrade)+'<p>Improvement yields one extra item each feeding.</p>':a.level===2?button('Expand shelter · '+d.expansion+' coins','expand-animal',`data-id="${area}"`,'outline',!!a.job||state.coins<d.expansion)+'<p>Produces 4 items per feeding, with the same feed and time.</p>':'<p>Shelter expanded · 4 items per feeding.</p>'}`;
 }
 function facilityPanel(){
  const f=FACILITIES[area],a=state.facilities[area],w=workshopStatus(a,time()),capacity=batchCapacity(a.level),full=w.pending.length>=a.slots,busy=!!a.job||w.ready>0;
@@ -249,6 +256,11 @@ function facilityPanel(){
  const upgrade=a.level===1?button('Improve equipment · '+f.upgrade+' coins','upgrade-facility',`data-id="${area}"`,'outline',busy||state.coins<f.upgrade)+'<p>25% shorter production times.</p>':a.level===2?button('Expand equipment · '+f.expansion+' coins','expand-facility',`data-id="${area}"`,'outline',busy||state.coins<f.expansion)+'<p>Make 1 or 2 batches at once, using ingredients for each batch.</p>':'<p>Expanded equipment · 2 batches in the same improved production time.</p>';
  return active+slotUpgrade+'<div class="recipe-list">'+list+'</div>'+upgrade;
 }
+function fiberLandPanel(){
+ if(state.fiberPasture)return '<p>Your specialty livestock are ready to welcome.</p><button class="primary" data-destination="fiber-pasture">Enter Fiber Pasture</button>';
+ if(!completedAdventure(state,'fiber'))return '<p>Felix may discover a specialty livestock opportunity as your merchant partnership grows. Complete his Threads of the Pasture adventure to unlock this land.</p>';
+ return '<p>Felix has arranged access to a quiet pasture for Angora goats and alpacas. Buy the land once, then welcome each group separately.</p>'+button('Buy pasture · '+FIBER_PASTURE_COST+' coins','buy-fiber-pasture','','primary',state.coins<FIBER_PASTURE_COST);
+}
 function orchardLandPanel(){
  return state.orchard.owned?'<p>Your orchard is ready. Choose which trees to plant.</p><button class="primary" data-destination="orchard">Enter orchard</button>':'<p>Open a new farm area with six fruit and nut tree locations. Buy each tree separately, in any order. Each tree produces 30 harvests before renewal.</p>'+button('Buy orchard · '+ORCHARD_COST+' coins','buy-orchard','','primary',state.coins<ORCHARD_COST);
 }
@@ -265,7 +277,7 @@ function housePanel(){
  <div class="status-strip"><div><strong>Garden tools</strong><span class="sub">${state.gardenImproved?'Improved · +1 item per harvest':'Improve for +1 item from every harvest.'}</span></div>${state.gardenImproved?'':button('Improve · '+GARDEN_UPGRADE_COST+' coins','upgrade-garden','','outline',state.coins<GARDEN_UPGRADE_COST)}</div>
  ${state.festival.stage===4?festivalAward():''}<p>Your farm is saved automatically on this device. Keep a JSON backup if you want to move it or recover your progress.</p><div class="button-row">${button('Save backup','export')}${button('Restore backup','import','','outline')}${button('Check for updates','update','','outline')}</div>`;
 }
-const panels={crops:cropPanel,stand:standPanel,barn:barnPanel,arrival:arrivalPanel,festival:festivalPanel,event:eventsPanel,house:housePanel,'orchard-land':orchardLandPanel,...Object.fromEntries(TREE_IDS.map(id=>[id,treePanel])),...Object.fromEntries(Object.keys(ANIMALS).map(id=>[id,animalPanel])),...Object.fromEntries(Object.keys(FACILITIES).map(id=>[id,facilityPanel]))};
+const panels={crops:cropPanel,stand:standPanel,barn:barnPanel,arrival:arrivalPanel,festival:festivalPanel,event:eventsPanel,house:housePanel,'orchard-land':orchardLandPanel,'fiber-land':fiberLandPanel,...Object.fromEntries(TREE_IDS.map(id=>[id,treePanel])),...Object.fromEntries(Object.keys(ANIMALS).map(id=>[id,animalPanel])),...Object.fromEntries(Object.keys(FACILITIES).map(id=>[id,facilityPanel]))};
 function renderPanel(){
  if(!state||!area)return;
  text('panel-title',area==='crops'?'Bed '+(selected+1):byArea[area]);
@@ -342,7 +354,7 @@ document.addEventListener('click',e=>{
  if(action==='sell'||action==='give'){act({type:action,id,quantity:Number(q),eventSerial:Number(b.dataset.event)});return;}
  if(action==='choose-legacy-event'){const serial=Number(b.dataset.event);if(state.board.active.length===2&&state.board.active.some(x=>x.serial===serial)){legacyChoice=serial;tell('');renderPanel();}return;}
  if(action==='start-event'||action==='pass-event'){act({type:action,eventSerial:Number(b.dataset.event)});return;}
- if(['buy-orchard','plant-tree','harvest-tree','replace-tree','upgrade-garden','buy-animal','upgrade-animal','expand-animal','buy-facility','upgrade-facility','expand-facility','feed','collect-animal','produce','collect-product','buy-slot'].includes(action)){act({type:action,id,recipe:b.dataset.recipe,quantity:q===undefined?undefined:Number(q),slot:Number(b.dataset.slot)});return;}
+ if(['buy-fiber-pasture','buy-orchard','plant-tree','harvest-tree','replace-tree','upgrade-garden','buy-animal','upgrade-animal','expand-animal','buy-facility','upgrade-facility','expand-facility','feed','collect-animal','produce','collect-product','buy-slot'].includes(action)){act({type:action,id,recipe:b.dataset.recipe,quantity:q===undefined?undefined:Number(q),slot:Number(b.dataset.slot)});return;}
  if(action==='export'){exportFile();return;}
  if(action==='update'){checkUpdate();return;}
 });

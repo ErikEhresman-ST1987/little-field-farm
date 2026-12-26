@@ -30,7 +30,7 @@ const catalog=[
  ['cheese','Cheese Festival',1,'felix','Our market stall could use locally made cheese and good things to serve with it.',[
   {cheese:3,milk:4,wheat:6},{cheese:2,bread:3,eggs:4},{cheese:2,fritters:2,squash:4},{cheese:3,strawberry:6,chard:3},{cheese:2,pie:2,milk:2}]],
  ['craft','Country Craft Fair',1,'felix','The makers are setting up their stalls. Bring some wool or finished textiles.',[
-  {wool:6,yarn:3},{scarf:2,wool:4},{yarn:4,bread:2},{scarf:1,yarn:3,dragonfruit:2},{scarf:2,eggs:4,wool:2}]],
+  {wool:6,yarn:3},{scarf:2,wool:4},{yarn:4,bread:2},{scarf:1,yarn:3,dragonfruit:2},{scarf:2,eggs:4,wool:2},{'knitted-hat':2,yarn:2},{mohair:4,'mohair-yarn':2},{'mohair-sweater':1,'knitted-hat':2},{'alpaca-fleece':4,'alpaca-yarn':2},{'alpaca-blanket':1,'mohair-sweater':1}]],
  ['county','County Farm Fair',2,'andy','Let’s show visitors what our working farms can produce.',[
   {bread:3,cheese:2,yarn:3},{pie:2,scarf:1,eggs:4},{'dragonfruit-smoothie':3,scarf:1,bread:2},{fritters:2,yarn:3,strawberry:6},{cheese:2,scarf:2,pineapple:4}]],
  ['supper','Community Supper',2,'juliette','The whole village is sharing supper. We’ll need a selection of prepared dishes.',[
@@ -60,7 +60,7 @@ const producer=Object.fromEntries(Object.entries(ANIMALS).map(([id,d])=>[d.goods
 export function canSupply(s,id,chain=[]){
  if(chain.includes(id)||!itemUnlocked(s,id))return false;
  if(own(TREES,id))return !!s.orchard?.owned&&!!s.orchard.trees[id];
- if(own(producer,id)){const a=producer[id];return s.animals[a].level>0&&canSupply(s,ANIMALS[a].feed,[...chain,id]);}
+ if(own(producer,id)){const a=producer[id];return s.animals[a]?.level>0&&canSupply(s,ANIMALS[a].feed,[...chain,id]);}
  if(own(RECIPES,id)){const r=RECIPES[id];return s.facilities[r.facility].level>0&&Object.keys(r.needs).every(k=>canSupply(s,k,[...chain,id]));}
  return own(s.inventory,id);
 }
