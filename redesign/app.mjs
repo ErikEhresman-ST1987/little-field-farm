@@ -6,7 +6,7 @@ import {orchardTreeArt} from './orchard-art.mjs';
 import {KEY,CROPS,ITEMS,itemIds,EVENTS,currentEvent,RESIDENTS,eventsWon,ids,openStore,transition,phase,eventStatus,contributed,total,backup,restore,fresh,cropYield,GARDEN_UPGRADE_COST} from './model.mjs';
 import {landscape,SCENES,plotArt,itemArt,portrait,festivalArt} from './art.mjs';
 import {ZONES,canTravel,zoneLandscape} from './zones.mjs';
-import {ANIMALS,FACILITIES,RECIPES,jobPhase,animalYield,recipeSeconds,batchCapacity} from './production.mjs';
+import {ANIMALS,FACILITIES,RECIPES,jobPhase,animalYield,recipeSeconds,batchCapacity,SLOT_COSTS,workshopStatus} from './production.mjs';
 import {LEVELS,canSupply} from './events.mjs';
 const $=id=>document.getElementById(id);
 const byArea={crops:'Kitchen garden',stand:'Farm stand',barn:'Storage barn',arrival:'Arrival & neighbors',festival:'Harvest Festival',event:'Event board',house:'Farmhouse','orchard-land':'Orchard land',...Object.fromEntries(Object.entries(TREES).map(([id,d])=>[id,d.tree])),...Object.fromEntries(Object.entries({...ANIMALS,...FACILITIES}).map(([id,d])=>[id,d.name]))};
@@ -106,7 +106,11 @@ function updateMap(){
    el.dataset.ready=String(p.stage==='ready');el.dataset.locked=String(p.stage==='empty');el.dataset.renewal=String(!!tree&&left<=RENEWAL_NOTICE);
    const artStage=p.stage==='retired'?'regrowing':p.stage;
    if(el.dataset.art!==artStage){el.querySelector('svg')?.remove();el.insertAdjacentHTML('afterbegin',orchardTreeArt(id,artStage));el.dataset.art=artStage;}}
-  if(a){const p=jobPhase(a.job,time());label=!a.level?'Unlock':p.stage==='ready'?'Collect':p.stage==='working'?when(p.left):id in ANIMALS?'Feed':'Make goods';
+  if(FACILITIES[id]){
+   const w=workshopStatus(a,time()),p=jobPhase(w.pending[0],time());
+   label=!a.level?'Unlock':w.ready?'Collect '+w.ready:p.stage==='working'?when(p.left)+' · '+w.pending.length+'/'+a.slots:'Make goods';
+   el.dataset.ready=String(w.ready>0);el.dataset.locked=String(!a.level);
+  }else if(a){const p=jobPhase(a.job,time());label=!a.level?'Unlock':p.stage==='ready'?'Collect':p.stage==='working'?when(p.left):id in ANIMALS?'Feed':'Make goods';
    el.dataset.ready=String(p.stage==='ready');el.dataset.locked=String(!a.level);}
   else if(id==='event'&&eventStatus(state,time())!=='open')label='New event';
   else if(id==='arrival'){const ready=NEIGHBOR_IDS.filter(k=>requestReady(state,k)).length,open=NEIGHBOR_IDS.filter(k=>!state.neighbors[k].delivered).length;label=state.festival.active?'Harvest Festival':state.opportunities.active?'Special opportunity':ready?ready+' ready':open?open+' requests':'Visit';el.dataset.ready=String(ready>0||!!state.opportunities.active||state.festival.active);}
@@ -228,18 +232,22 @@ function animalPanel(){
  return `<div class="status-strip"><div><strong>${q} ${ITEMS[d.goods].name.toLowerCase()} per feeding</strong><span class="sub" id="job-time">${p.stage==='working'?when(p.left)+' until ready':p.stage==='ready'?'Ready to collect':'Ready to feed'}</span></div>${p.stage==='idle'?button('Feed 1 '+ITEMS[d.feed].name,'feed',`data-id="${area}"`,'primary',state.inventory[d.feed]<1):button('Collect '+q,'collect-animal',`data-id="${area}"`,'primary',p.stage!=='ready')}</div><p>${state.inventory[d.feed]} ${ITEMS[d.feed].name.toLowerCase()} in barn. One feeding produces goods in ${when(d.seconds)}; no feeding penalties.</p><p>${state.inventory[d.goods]} ${ITEMS[d.goods].name.toLowerCase()} stored.</p>${a.level===1?button('Improve shelter · '+d.upgrade+' coins','upgrade-animal',`data-id="${area}"`,'outline',!!a.job||state.coins<d.upgrade)+'<p>Improvement yields one extra item each feeding.</p>':a.level===2?button('Expand shelter · '+d.expansion+' coins','expand-animal',`data-id="${area}"`,'outline',!!a.job||state.coins<d.expansion)+'<p>Produces 4 items per feeding, with the same feed and time.</p>':'<p>Shelter expanded · 4 items per feeding.</p>'}`;
 }
 function facilityPanel(){
- const f=FACILITIES[area],a=state.facilities[area],p=jobPhase(a.job,time()),capacity=batchCapacity(a.level);
+ const f=FACILITIES[area],a=state.facilities[area],w=workshopStatus(a,time()),capacity=batchCapacity(a.level),full=w.pending.length>=a.slots,busy=!!a.job||w.ready>0;
  if(!a.level)return `<p>Open this workshop to turn farm ingredients into valuable goods.</p>${button('Open workshop · '+f.cost+' coins','buy-facility',`data-id="${area}"`,'primary',state.coins<f.cost)}`;
- const active=a.job?`<div class="status-strip">${itemArt(a.job.product)}<div><strong>${a.job.quantity} × ${ITEMS[a.job.product].name}</strong><span class="sub" id="job-time">${p.stage==='ready'?'Ready to collect':when(p.left)+' until ready'}</span></div>${button('Collect '+a.job.quantity,'collect-product',`data-id="${area}"`,'primary',p.stage!=='ready')}</div>`:'<p>Choose a recipe. Ingredients come from the shared barn.</p>';
+ const active='<div class="status-strip"><div><strong>Production slots: '+w.pending.length+' / '+a.slots+'</strong><span class="sub">'+(full?'Queue full':(a.slots-w.pending.length)+' available')+'</span></div></div>'+
+   w.pending.map((j,i)=>`<div class="rowline">${itemArt(j.product)}<div><strong>${j.quantity} × ${ITEMS[j.product].name}</strong><span class="sub"${i===0?' id="job-time"':''}>${i===0?'In production · '+when(jobPhase(j,time()).left)+' until ready':'Queued · position '+(i+1)}</span></div></div>`).join('')+
+   (w.ready?`<div class="status-strip"><div><strong>Ready to collect</strong>${Object.entries(w.finished).map(([id,q])=>`<span class="sub">${q} × ${ITEMS[id].name}</span>`).join('')}</div>${button('Collect '+w.ready,'collect-product',`data-id="${area}"`,'primary')}</div>`:'')+
+   '<p class="sub">Orders run in sequence, even while you are away. Collect finished goods to use them from the barn.</p>';
+ const slotUpgrade=a.slots<4?button('Buy slot '+(a.slots+1)+' · '+SLOT_COSTS[a.slots+1]+' coins','buy-slot',`data-id="${area}" data-slot="${a.slots+1}"`,'outline',state.coins<SLOT_COSTS[a.slots+1]):'<p class="sub">All four production slots unlocked.</p>';
  const list=Object.entries(RECIPES).filter(([id,r])=>r.facility===area&&itemUnlocked(state,id,true)&&(!ORCHARD_RECIPES[id]||Object.keys(r.needs).every(k=>!TREES[k]||state.orchard.trees[k]))).map(([id,r])=>{
   const enough=q=>Object.entries(r.needs).every(([k,n])=>state.inventory[k]>=n*q);
   const requirements=q=>Object.entries(r.needs).map(([k,n])=>ITEMS[k].name+' '+state.inventory[k]+'/'+n*q).join(' · ');
   const attrs=`data-id="${area}" data-recipe="${id}"`;
-  const controls=button(capacity===2?'Make 1':'Make','produce',attrs+' data-q="1"','primary',!!a.job||!enough(1))+(capacity===2?button('Make 2','produce',attrs+' data-q="2"','outline',!!a.job||!enough(2)):'');
+  const controls=button(w.pending.length?(capacity===2?'Queue 1':'Queue'):(capacity===2?'Make 1':'Make'),'produce',attrs+' data-q="1"','primary',full||!enough(1))+(capacity===2?button(w.pending.length?'Queue 2':'Make 2','produce',attrs+' data-q="2"','outline',full||!enough(2)):'');
   return `<div class="rowline">${itemArt(id)}<div><strong>${r.name}</strong><span class="sub">${capacity===2?'1 batch: ':''}${requirements(1)}</span>${capacity===2?`<span class="sub">2 batches: ${requirements(2)}</span>`:''}<span class="sub">${when(recipeSeconds(r,a.level))} · sells for ${r.price} coins each</span></div><div class="actions">${controls}</div></div>`;
  }).join('');
- const upgrade=a.level===1?button('Improve equipment · '+f.upgrade+' coins','upgrade-facility',`data-id="${area}"`,'outline',!!a.job||state.coins<f.upgrade)+'<p>25% shorter production times.</p>':a.level===2?button('Expand equipment · '+f.expansion+' coins','expand-facility',`data-id="${area}"`,'outline',!!a.job||state.coins<f.expansion)+'<p>Make 1 or 2 batches at once, using ingredients for each batch.</p>':'<p>Expanded equipment · 2 batches in the same improved production time.</p>';
- return active+'<div class="recipe-list">'+list+'</div>'+upgrade;
+ const upgrade=a.level===1?button('Improve equipment · '+f.upgrade+' coins','upgrade-facility',`data-id="${area}"`,'outline',busy||state.coins<f.upgrade)+'<p>25% shorter production times.</p>':a.level===2?button('Expand equipment · '+f.expansion+' coins','expand-facility',`data-id="${area}"`,'outline',busy||state.coins<f.expansion)+'<p>Make 1 or 2 batches at once, using ingredients for each batch.</p>':'<p>Expanded equipment · 2 batches in the same improved production time.</p>';
+ return active+slotUpgrade+'<div class="recipe-list">'+list+'</div>'+upgrade;
 }
 function orchardLandPanel(){
  return state.orchard.owned?'<p>Your orchard is ready. Choose which trees to plant.</p><button class="primary" data-destination="orchard">Enter orchard</button>':'<p>Open a new farm area with six fruit and nut tree locations. Buy each tree separately, in any order. Each tree produces 30 harvests before renewal.</p>'+button('Buy orchard · '+ORCHARD_COST+' coins','buy-orchard','','primary',state.coins<ORCHARD_COST);
@@ -263,6 +271,7 @@ function renderPanel(){
  text('panel-title',area==='crops'?'Bed '+(selected+1):byArea[area]);
  text('panel-meta',area==='event'?'Optional community events':'');
  $('panel-body').innerHTML=panels[area]();
+ if(FACILITIES[area])$('panel-body').dataset.queueReady=workshopStatus(state.facilities[area],time()).ready;
  lastEvent=area==='event'?eventStatus(state,time(),legacyChoice):'';
 }
 function render(){text('coins',state.coins);initScene();updatePlots();updateMap();if(dialog.open)renderPanel();}
@@ -280,7 +289,12 @@ function tick(){
   else if(status==='open')text('event-time',eventTime()+' left');
  }
  if(dialog.open&&TREES[area]){const p=treePhase(state.orchard.trees[area],area,time()),el=$('tree-time'),b=$('panel-body').querySelector('[data-action=harvest-tree]');if(el&&b){el.textContent=p.stage==='ready'?'Ready to harvest':when(p.left)+' until harvest';b.disabled=p.stage!=='ready';}}
- if(dialog.open&&(ANIMALS[area]||FACILITIES[area])){const a=state.animals[area]||state.facilities[area],p=jobPhase(a.job,time()),el=$('job-time');if(el&&a.job){const collect=$('panel-body').querySelector('[data-action^=collect]');if(p.stage==='ready'&&collect?.disabled)renderPanel();else if(p.stage==='working')el.textContent=when(p.left)+' until ready';}}
+ if(dialog.open&&FACILITIES[area]){
+  const w=workshopStatus(state.facilities[area],time()),body=$('panel-body');
+  if(Number(body.dataset.queueReady)!==w.ready)renderPanel();
+  else if(w.pending.length&&$('job-time'))text('job-time','In production · '+when(jobPhase(w.pending[0],time()).left)+' until ready');
+ }
+ if(dialog.open&&ANIMALS[area]){const a=state.animals[area],p=jobPhase(a.job,time()),el=$('job-time');if(el&&a.job){const collect=$('panel-body').querySelector('[data-action^=collect]');if(p.stage==='ready'&&collect?.disabled)renderPanel();else if(p.stage==='working')el.textContent=when(p.left)+' until ready';}}
 }
 function recover(message){
  closePanel();state=null;$('recovery').hidden=false;$('farm').hidden=true;
@@ -328,7 +342,7 @@ document.addEventListener('click',e=>{
  if(action==='sell'||action==='give'){act({type:action,id,quantity:Number(q),eventSerial:Number(b.dataset.event)});return;}
  if(action==='choose-legacy-event'){const serial=Number(b.dataset.event);if(state.board.active.length===2&&state.board.active.some(x=>x.serial===serial)){legacyChoice=serial;tell('');renderPanel();}return;}
  if(action==='start-event'||action==='pass-event'){act({type:action,eventSerial:Number(b.dataset.event)});return;}
- if(['buy-orchard','plant-tree','harvest-tree','replace-tree','upgrade-garden','buy-animal','upgrade-animal','expand-animal','buy-facility','upgrade-facility','expand-facility','feed','collect-animal','produce','collect-product'].includes(action)){act({type:action,id,recipe:b.dataset.recipe,quantity:q===undefined?undefined:Number(q)});return;}
+ if(['buy-orchard','plant-tree','harvest-tree','replace-tree','upgrade-garden','buy-animal','upgrade-animal','expand-animal','buy-facility','upgrade-facility','expand-facility','feed','collect-animal','produce','collect-product','buy-slot'].includes(action)){act({type:action,id,recipe:b.dataset.recipe,quantity:q===undefined?undefined:Number(q),slot:Number(b.dataset.slot)});return;}
  if(action==='export'){exportFile();return;}
  if(action==='update'){checkUpdate();return;}
 });

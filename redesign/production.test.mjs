@@ -12,7 +12,7 @@ function oldSave(){
  return s;
 }
 test('real v1 shape migrates without reward, inventory, event or bed loss; backups compatible',()=>{
- const old=oldSave(),next=migrate(old);assert.equal(next.version,9);
+ const old=oldSave(),next=migrate(old);assert.equal(next.version,10);
  for(const k of ['coins','beds','visits','harvested','sold'])assert.deepEqual(next[k],old[k]);
  for(const k of Object.keys(CROPS).filter(id=>id!=='passionfruit'))assert.equal(next.inventory[k],old.inventory[k]);
  assert.equal(next.inventory.eggs,0);assert.deepEqual(next.board.active[0],{...old.event,serial:1});assert.equal(next.board.offer,null);assert.equal(next.animals.chicken.level,1);assert.equal(next.animals.cow.level,0);
@@ -39,7 +39,7 @@ test('workshops validate ingredients, recipes, unlock, timestamp, upgrade and co
  s=act(s,{type:'produce',id:'bakery',recipe:'bread'});assert.equal(s.inventory.wheat,0);deny(s,{type:'produce',id:'bakery',recipe:'bread'});deny(s,{type:'upgrade-facility',id:'bakery'});deny(s,{type:'collect-product',id:'bakery'},T+59999);
  s=restore(backup(s,T+60000));s=act(s,{type:'collect-product',id:'bakery'},T+60000);assert.equal(s.inventory.bread,1);deny(s,{type:'collect-product',id:'bakery'},T+60000);
  s=act(s,{type:'upgrade-facility',id:'bakery'});s=act(s,{type:'harvest',index:0});s=act(s,{type:'produce',id:'bakery',recipe:'bread'});assert.equal(s.facilities.bakery.job.finish-T,45000);
- assert.throws(()=>validate({...s,facilities:{...s.facilities,bakery:{level:2,job:{...s.facilities.bakery.job,finish:T+1}}}}));
+ assert.throws(()=>validate({...s,facilities:{...s.facilities,bakery:{...s.facilities.bakery,job:{...s.facilities.bakery.job,finish:T+1}}}}));
 });
 test('complete breakfast by growing, feeding, milling and making goods; one-time rewards and preserved welcome',()=>{
  let s=migrate(oldSave()),now=T;

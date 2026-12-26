@@ -60,7 +60,7 @@ test('R04 schema 6 migration preserves exact data and active jobs/events; invali
  s=migrate(old);for(const key of Object.keys(old).filter(k=>!['version','inventory'].includes(k)))assert.deepEqual(s[key],old[key],key);for(const id of priorItemIds)assert.equal(s.inventory[id],old.inventory[id]);for(const id of Object.keys(SPECIAL_ITEMS))assert.equal(s.inventory[id],0);
  assert.equal(s.opportunities.active,null);s=advance(s);assert.equal(s.opportunities.active,'juliette');
  const raw=JSON.stringify(old);let bytes=raw,fail=true;const storage={getItem:()=>bytes,setItem:(k,v)=>{if(fail)throw Error('quota');bytes=v;}};
- assert.equal(openStore(storage,T).state,null);assert.equal(bytes,raw);fail=false;const st=openStore(storage,T);assert.equal(st.state.version,9);const before=bytes;fail=true;assert.throws(()=>st.save(step(s)));assert.equal(bytes,before);
+ assert.equal(openStore(storage,T).state,null);assert.equal(bytes,raw);fail=false;const st=openStore(storage,T);assert.equal(st.state.version,10);const before=bytes;fail=true;assert.throws(()=>st.save(step(s)));assert.equal(bytes,before);
  for(const edit of [v=>v.opportunities.progress.juliette.done=true,v=>v.opportunities.serial++,v=>v.opportunities.active='invalid',v=>v.inventory.passionfruit=1,v=>v.opportunities.contract={serial:1,completed:0}]){const bad=structuredClone(s);edit(bad);assert.throws(()=>validate(bad));}
 });
 test('approved values, positive recipe margins, exactly 12 gated requests, new icons differentiated',()=>{
@@ -80,7 +80,7 @@ test('R05 offline shell installs complete module graph and serves cached navigat
  let pending;registered.install({waitUntil:p=>pending=p});await pending;
  for(const [path,src] of cached){if(path.endsWith('.mjs'))for(const m of src.matchAll(/from ['"](.+?)['"]/g))assert.ok(cached.has(m[1]),m[1]);}
  assert.ok(cached.has('./opportunities.mjs'));registered.activate({waitUntil:p=>pending=p});await pending;assert.deepEqual(removed,['little-field-farm-redesign-shell-r06-1']);
- for(const [pathname,mode,expected] of [['','navigate','R06a preview'],['opportunities.mjs','cors','A Taste of the Orchard']]){
+ for(const [pathname,mode,expected] of [['','navigate','R06b preview'],['opportunities.mjs','cors','A Taste of the Orchard']]){
   registered.fetch({request:{method:'GET',mode,url:self.registration.scope+pathname},respondWith:p=>pending=p});assert.ok((await pending).includes(expected));
  }
 });

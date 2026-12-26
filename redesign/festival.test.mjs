@@ -68,7 +68,7 @@ test('defer preserves preparations and exhibit, gives other adventures room, rej
 test('version 7 migration preserves adventure history, inventory, job, board, existing backup and failed write',()=>{
  let s=afterPicnic();s=act(s,{type:'start-event',eventSerial:currentEvent(s).serial});s.inventory.wheat=3;s=act(s,{type:'produce',id:'bakery',recipe:'bread'});
  const old=structuredClone(s);old.version=7;delete old.festival;
- const next=migrate(old);assert.equal(next.version,9);assert.deepEqual(next.festival,freshFestival());for(const k of Object.keys(old).filter(k=>k!=='version'))assert.deepEqual(next[k],old[k]);
+ const next=migrate(old);assert.equal(next.version,10);assert.deepEqual(next.festival,freshFestival());for(const k of Object.keys(old).filter(k=>k!=='version'))assert.deepEqual(next[k],old[k]);
  assert.deepEqual(restore({app:'little-field-farm-redesign',format:1,data:old}),next);
  let raw=JSON.stringify(old),fail=true;const storage={getItem:k=>k===KEY?raw:null,setItem:(k,v)=>{if(fail)throw Error('quota');raw=v;}};
  assert.equal(openStore(storage,T).state,null);assert.deepEqual(JSON.parse(raw),old);fail=false;assert.deepEqual(openStore(storage,T).state,next);
@@ -84,7 +84,7 @@ test('R06 schema 8 migration grants a full allowance, preserves award, farm stat
  let s=offered(),now=T+WAIT_MS;s=act(s,action(s,'festival-accept'),now);fill(s,FESTIVAL_PREP);s=act(s,action(s,'festival-prepare'),now);fill(s,{wheat:6});s=act(s,action(s,'festival-exhibit','wheat'),now);s=act(s,action(s,'festival-finish'),now);
  s=act(s,{type:'harvest-tree',id:'apple'},now);s=act(s,{type:'plant-tree',id:'peach'},now);s=act(s,{type:'start-event',eventSerial:currentEvent(s).serial},now);fill(s,{wheat:3});s=act(s,{type:'produce',id:'bakery',recipe:'bread'},now);
  const old=structuredClone(s);old.version=8;for(const tree of Object.values(old.orchard.trees))if(tree)delete tree.harvests;
- const next=migrate(old);assert.equal(next.version,9);for(const k of Object.keys(old).filter(k=>!['version','orchard'].includes(k)))assert.deepEqual(next[k],old[k],k);
+ const next=migrate(old);assert.equal(next.version,10);for(const k of Object.keys(old).filter(k=>!['version','orchard'].includes(k)))assert.deepEqual(next[k],old[k],k);
  for(const [id,tree] of Object.entries(old.orchard.trees)){assert.deepEqual(next.orchard.trees[id],tree?{...tree,harvests:0}:null);if(tree)assert.deepEqual(treePhase(next.orchard.trees[id],id,now),treePhase(tree,id,now));}
  assert.deepEqual(next.festival,{stage:4,active:false,offers:1,exhibit:'wheat'});
  assert.deepEqual(restore({app:'little-field-farm-redesign',format:1,data:old}),next);

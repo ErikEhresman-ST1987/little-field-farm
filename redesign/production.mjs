@@ -41,3 +41,17 @@ export function jobPhase(job,now=Date.now()){
 export const animalYield=(def,level)=>def.yield+Math.max(0,level-1);
 export const recipeSeconds=(recipe,level)=>Math.ceil(recipe.seconds*(level>=2?.75:1));
 export const batchCapacity=level=>level===3?2:1;
+
+// Slots count unfinished jobs; collected output is independent of scheduling.
+export const SLOT_COSTS={2:200,3:350,4:500};
+export const freshWorkshops=()=>Object.fromEntries(Object.entries(freshFacilities(FACILITIES)).map(([id,a])=>[id,{...a,slots:1,queue:[],finished:{}}]));
+export function workshopStatus(a,now=Date.now()){
+ const jobs=a.job?[a.job,...a.queue]:[];
+ const pending=jobs.filter(j=>j.finish>now),finished={...a.finished};
+ for(const j of jobs)if(j.finish<=now)finished[j.product]=(finished[j.product]||0)+j.quantity;
+ return {pending,finished,ready:Object.values(finished).reduce((n,q)=>n+q,0)};
+}
+export function settleWorkshop(a,now){
+ const {pending,finished}=workshopStatus(a,now);
+ a.job=pending[0]||null;a.queue=pending.slice(1);a.finished=finished;
+}
