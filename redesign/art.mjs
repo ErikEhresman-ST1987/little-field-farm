@@ -18,6 +18,7 @@ export function house(x=65,y=113,scale=1){return `<g transform="translate(${x} $
 <path d="M169-2L185-10V30L169 38Z" fill="#98634c" stroke="#774b3d"/>
 <path d="M147-13l21-10 21 12-20 10Z" fill="#e4b58a" stroke="#815140" stroke-width="1.5"/>
 <path d="M152 0l17 10 15-8M152 12l17 10 15-8" fill="none" stroke="#88543f" opacity=".6"/>
+<g class="g02-smoke" aria-hidden="true">${repeat(3,i=>`<g transform="translate(169 -23)"><circle class="g02-puff" style="animation-delay:${-i*3}s" cx="0" cy="-5" r="5" fill="#f5f0df" opacity="0"/></g>`)}</g>
 ${windows(37,101,40,43)}${windows(147,101,35,43)}
 <path d="M91 181v-47a23 23 0 0146 0v47Z" fill="#507b65" stroke="#6d4c38" stroke-width="4"/>
 <path d="M97 180v-45a17 17 0 0134 0v45" fill="none" stroke="#b2c3a0" stroke-width="2"/><circle cx="126" cy="153" r="3" fill="#e6ba62"/>
@@ -46,7 +47,7 @@ export function stand(x=420,y=123,scale=1){return `<g transform="translate(${x} 
 <path d="M8 9v74M151 9v74" stroke="#795236" stroke-width="7"/>
 <path d="M-4 17L12-3H147l17 20v22H-4Z" fill="#fff1cc" stroke="#a55a48" stroke-width="2"/>
 ${repeat(7,i=>`<path d="M${3+i*24} 17l${i===0?9:0}-20h12l${i===6?9:0} 20v17q-9 13-20 0V17Z" fill="#bd6650" opacity=".93"/>`)}
-<path d="M-5 40q9 8 18 0 12 8 24 0 12 8 24 0 12 8 24 0 12 8 24 0 12 8 24 0 13 8 31 0" stroke="#a55a48" stroke-width="2" fill="none"/>
+<g class="g02-awning"><path d="M-5 40q9 8 18 0 12 8 24 0 12 8 24 0 12 8 24 0 12 8 24 0 12 8 24 0 13 8 31 0" stroke="#a55a48" stroke-width="2" fill="none"/></g>
 <path d="M-2 77h162" stroke="#614632" stroke-width="8"/><path d="M-2 73h162" stroke="#e0bd85" stroke-width="5"/>
 ${repeat(3,i=>`<g transform="translate(${13+i*48} 64)"><path d="M0 0h37l-3 11H3Z" fill="#9e7140" stroke="#72512d"/>${repeat(5,j=>`<circle cx="${5+j*7}" cy="${-2-j%2*4}" r="5" fill="${['#db7658','#72a352','#eda94e'][i]}" stroke="#654b37" stroke-width=".5"/>`)}</g>`)}
 <rect x="45" y="85" width="69" height="18" rx="2" fill="#f2e2b7" stroke="#8d613b"/><path d="M54 94h50" stroke="#83663f" stroke-width="2" stroke-dasharray="5 3"/>
@@ -77,7 +78,7 @@ export const sceneDefs=`<defs>
 <linearGradient id="lf-glass" x2="0" y2="1"><stop stop-color="#b8ddd4"/><stop offset="1" stop-color="#578a88"/></linearGradient>
 <pattern id="lf-grass" width="46" height="35" patternUnits="userSpaceOnUse"><path d="M5 22l3-5 1 5m18-8 2-4 2 4m10 12 2-5" stroke="#3c693d" stroke-width="1.1" fill="none" opacity=".25"/><circle cx="18" cy="28" r="1.4" fill="#e8d892" opacity=".42"/></pattern>
 <g id="lf-tree"><ellipse cx="0" cy="4" rx="37" ry="10" fill="#365b35" opacity=".23"/><path d="M-7 0l3-48h9l5 48Z" fill="#916443" stroke="#705039" stroke-width="2"/><path d="M1-18l-15-24M4-20l14-22" stroke="#795438" stroke-width="4"/><g class="wind"><path d="M-47-42Q-62-59-44-75Q-48-94-27-103Q-17-123 3-113Q27-124 41-99Q63-94 56-74Q72-52 50-39Q43-20 17-27Q-8-15-24-30Q-44-24-47-42Z" fill="url(#lf-treeleaf)" stroke="#60824a" stroke-width="1.6"/><path d="M-35-83q-1-17 19-20M3-105q19-7 28 10M-38-52q15 12 26 3M13-67q16-10 28 4" fill="none" stroke="#c5d77f" stroke-width="4" opacity=".55" stroke-linecap="round"/><path d="M-18-36q13 7 27-4 19 7 31-6" fill="none" stroke="#476e43" stroke-width="4" opacity=".5"/></g></g>
-<g id="lf-bush"><ellipse rx="29" ry="9" fill="#3c6338" opacity=".2"/><path d="M-28 1q-9-23 7-27q9-15 23-4q15-14 27 0q15 5 8 29Z" fill="url(#lf-treeleaf)" stroke="#62854d"/><path d="M-23-13q10-12 19-7m9-4q12-5 19 5" stroke="#ccda8c" stroke-width="3" fill="none" opacity=".7"/></g>
+<g id="lf-bush"><ellipse rx="29" ry="9" fill="#3c6338" opacity=".2"/><g class="g02-bush"><path d="M-28 1q-9-23 7-27q9-15 23-4q15-14 27 0q15 5 8 29Z" fill="url(#lf-treeleaf)" stroke="#62854d"/><path d="M-23-13q10-12 19-7m9-4q12-5 19 5" stroke="#ccda8c" stroke-width="3" fill="none" opacity=".7"/></g></g>
 </defs>`;
 export function landscape(layout='wide'){const sc=SCENES[layout];return `<svg class="scene" viewBox="0 0 ${sc.w} ${sc.h}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 ${sceneDefs}
@@ -99,8 +100,8 @@ ${fence(27,304,4,.62)}${fence(449,304,4,.62)}
 ${stand(219,305,1.05)}${arrival(121,414)}${board(466,373)}
 <path d="M15 443Q300 435 585 443L591 856Q300 868 9 856Z" fill="#66894e" opacity=".55"/>
 <path d="M20 448Q300 440 580 448L585 852Q300 861 15 852Z" fill="#a1b879" stroke="#e1db9e" stroke-width="3"/>
-${repeat(14,i=>{const x=20+i*43,y=867+Math.sin(i*2)*4;return `<g transform="translate(${x} ${y})"><path d="M0 0l-4-11m4 11 4-15" stroke="#487247" stroke-width="2"/><circle cx="-4" cy="-11" r="3" fill="#f2d47c"/><circle cx="4" cy="-15" r="3.5" fill="${i%2?'#f2d47c':'#d8959f'}"/></g>`;})}
-<g class="bird" transform="translate(414 75)" fill="none" stroke="#576d62" stroke-width="2.5" stroke-linecap="round"><path d="M0 0q7-7 14 0q7-7 14 0m15 8q5-5 10 0q5-5 10 0"/></g>
+${repeat(14,i=>{const x=20+i*43,y=867+Math.sin(i*2)*4;return `<g transform="translate(${x} ${y})"><g class="g02-flower" style="animation-delay:${-(i%7)*.8}s"><path d="M0 0l-4-11m4 11 4-15" stroke="#487247" stroke-width="2"/><circle cx="-4" cy="-11" r="3" fill="#f2d47c"/><circle cx="4" cy="-15" r="3.5" fill="${i%2?'#f2d47c':'#d8959f'}"/></g></g>`;})}
+<g transform="translate(414 65)"><g class="g02-birds" fill="none" stroke="#576d62" stroke-width="2.5" stroke-linecap="round"><path d="M0 0q7-7 14 0q7-7 14 0m15 8q5-5 10 0q5-5 10 0"/></g></g>
 `:`<rect width="1000" height="650" fill="url(#lf-sky)"/>
 <circle cx="838" cy="52" r="39" fill="#fff4cb" opacity=".78"/>
 <g class="cloud" fill="#fff9df" opacity=".76"><path d="M15 49q24-21 47-8q6-24 36-22q27-1 34 22q29-10 45 9q-10 17-37 17H39q-23 0-24-18Z"/></g>
@@ -124,8 +125,8 @@ ${board()}
 <path d="M82 349Q500 342 918 349L965 611Q500 638 35 611Z" fill="#66894e" opacity=".54"/>
 <path d="M98 353Q500 344 902 353L933 609Q500 628 67 609Z" fill="#a1b879" stroke="#e1db9e" stroke-width="3"/>
 
-${repeat(22,i=>{const x=20+i*45,y=622+Math.sin(i*2)*8;return `<g transform="translate(${x} ${y})"><path d="M0 0l-4-11m4 11 4-15" stroke="#487247" stroke-width="2"/><circle cx="-4" cy="-11" r="3" fill="${i%3?'#f2d47c':'#f7ead2'}"/><circle cx="4" cy="-15" r="3.5" fill="${i%2?'#f2d47c':'#d8959f'}"/></g>`;})}
-<g class="bird" transform="translate(760 70)" fill="none" stroke="#576d62" stroke-width="2.5" stroke-linecap="round"><path d="M0 0q7-7 14 0q7-7 14 0m15 8q5-5 10 0q5-5 10 0"/></g>
+${repeat(22,i=>{const x=20+i*45,y=622+Math.sin(i*2)*8;return `<g transform="translate(${x} ${y})"><g class="g02-flower" style="animation-delay:${-(i%7)*.8}s"><path d="M0 0l-4-11m4 11 4-15" stroke="#487247" stroke-width="2"/><circle cx="-4" cy="-11" r="3" fill="${i%3?'#f2d47c':'#f7ead2'}"/><circle cx="4" cy="-15" r="3.5" fill="${i%2?'#f2d47c':'#d8959f'}"/></g></g>`;})}
+<g transform="translate(760 65)"><g class="g02-birds" fill="none" stroke="#576d62" stroke-width="2.5" stroke-linecap="round"><path d="M0 0q7-7 14 0q7-7 14 0m15 8q5-5 10 0q5-5 10 0"/></g></g>
 `}
 ${gateArt(sc.hotspots.at(-1).x,sc.hotspots.at(-1).y,sc.hotspots.at(-1).w,sc.hotspots.at(-1).h,layout==='portrait'?90:180)}
 </svg>`;}
