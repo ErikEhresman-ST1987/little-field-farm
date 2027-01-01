@@ -101,3 +101,12 @@ body[data-suspended=true] :is(.g02-puff,.g02-bush,.g02-flower,.g02-awning,.g02-b
 @keyframes g03-glance{0%,60%,100%{transform:rotate(0)}75%{transform:rotate(7deg)}85%{transform:rotate(-4deg)}}
 body[data-suspended=true] .g03-joint{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.g03-joint{animation:none!important}}
+
+/* G04: intermittent visitor gestures, stationary feet and shadows. */
+.g04-wave,.g04-glance{transform-box:view-box;animation-iteration-count:infinite;animation-timing-function:ease-in-out}
+.g04-wave{animation-name:g04-wave;animation-duration:24s}
+.g04-glance{animation-name:g04-glance;animation-duration:13s}
+@keyframes g04-wave{0%,78%,100%{transform:rotate(0deg)}83%,94%{transform:rotate(-105deg)}87%{transform:rotate(-92deg)}90%{transform:rotate(-110deg)}}
+@keyframes g04-glance{0%,35%,100%{transform:rotate(0deg)}48%,60%{transform:rotate(5deg)}75%,85%{transform:rotate(-4deg)}}
+body[data-suspended=true] :is(.g04-wave,.g04-glance){animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.g04-wave,.g04-glance{animation:none!important}}
