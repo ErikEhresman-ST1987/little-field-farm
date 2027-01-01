@@ -81,7 +81,7 @@ export const sceneDefs=`<defs>
 <g id="lf-bush"><ellipse rx="29" ry="9" fill="#3c6338" opacity=".2"/><g class="g02-bush"><path d="M-28 1q-9-23 7-27q9-15 23-4q15-14 27 0q15 5 8 29Z" fill="url(#lf-treeleaf)" stroke="#62854d"/><path d="M-23-13q10-12 19-7m9-4q12-5 19 5" stroke="#ccda8c" stroke-width="3" fill="none" opacity=".7"/></g></g>
 </defs>`;
 
-function squirrelTree(x,y,s,side,id){
+export function squirrelTree(x,y,s,side,id){
  return `<g transform="translate(${x} ${y}) scale(${s})"><use href="#lf-tree"/><g clip-path="url(#lf-squirrel-ground)"><g transform="scale(${side} 1)"><g class="g06-route" data-squirrel-route="${id}"><g transform="scale(.82)">
  <path d="M-5-5C-20-2-30-16-23-29C-17-40-4-34-8-24C-12-17-19-24-17-17Q-16-10-5-12Z" fill="#a66b3c" stroke="#754b30" stroke-width="1.4"/>
  <path d="M-21-26Q-26-14-13-9" fill="none" stroke="#d49a5c" stroke-width="2.5" stroke-linecap="round"/>
