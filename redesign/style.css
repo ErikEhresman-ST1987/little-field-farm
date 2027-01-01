@@ -110,3 +110,12 @@ body[data-suspended=true] .g03-joint{animation-play-state:paused}
 @keyframes g04-glance{0%,35%,100%{transform:rotate(0deg)}48%,60%{transform:rotate(5deg)}75%,85%{transform:rotate(-4deg)}}
 body[data-suspended=true] :is(.g04-wave,.g04-glance){animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.g04-wave,.g04-glance{animation:none!important}}
+
+/* G05: actual queue activity, no separate clock. */
+.g05-smoke{opacity:0;transform-box:fill-box;transform-origin:center}
+[data-working=true] .g05-smoke{animation:g05-smoke 7.5s linear infinite}
+[data-working=true] .g05-wheel{transform-box:view-box;animation:g05-spin 4s linear infinite}
+@keyframes g05-smoke{0%{opacity:0;transform:translate(0,0) scale(.7)}18%{opacity:.7}75%{opacity:.3}100%{opacity:0;transform:translate(18px,-48px) scale(2.2)}}
+@keyframes g05-spin{to{transform:rotate(360deg)}}
+body[data-suspended=true] :is(.g05-smoke,.g05-wheel){animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.g05-smoke,.g05-wheel{animation:none!important}}
