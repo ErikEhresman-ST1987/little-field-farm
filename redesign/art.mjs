@@ -9,27 +9,30 @@ export const fence=(x,y,n,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"
 const windows=(x,y,w=39,h=49)=>`<g transform="translate(${x} ${y})"><rect x="-4" y="-4" width="${w+8}" height="${h+8}" rx="3" fill="#704d3b"/><rect width="${w}" height="${h}" rx="2" fill="url(#lf-glass)"/><path d="M${w/2} 0v${h}M0 ${h/2}h${w}" stroke="#fff0c9" stroke-width="4"/><path d="M3 3h${w-6}l-${w*.65} ${h*.65}H3Z" fill="#fff" opacity=".17"/><path d="M-7 ${h+5}h${w+14}" stroke="#f0d5a1" stroke-width="6" stroke-linecap="round"/></g>`;
 export function house(x=65,y=113,scale=1){return `<g transform="translate(${x} ${y}) scale(${scale})">
 <ellipse cx="126" cy="189" rx="145" ry="21" fill="#3c5d3a" opacity=".25"/>
-<path d="M16 74L200 74 238 99 238 182 16 182Z" fill="url(#lf-plaster)" stroke="#946a47" stroke-width="2"/>
-<path d="M200 74L238 99V182H200Z" fill="#c9a576"/><path d="M15 79L96 11 202 78Z" fill="url(#lf-plaster)" stroke="#946a47" stroke-width="2"/><path d="M42 65h111M58 51h74M76 36h37" stroke="#c6a474" stroke-width="2"/><rect x="84" y="49" width="25" height="23" rx="10" fill="#86a8a0" stroke="#896044" stroke-width="3"/><path d="M96 50v21M85 60h23" stroke="#f7dfb2" stroke-width="2"/>${repeat(10,i=>`<path d="M18 ${88+i*9}h180" stroke="#d7b57e" opacity=".48"/>`)}
-<path d="M4 81L95 9 210 64 252 96 198 93 95 38 16 96Z" fill="#774f3d" opacity=".36"/>
-<path d="M2 77L96 0 211 59 250 89 200 84 95 28 14 89Z" fill="url(#lf-roof)" stroke="#7b483b" stroke-width="3" stroke-linejoin="round"/>
-${repeat(7,i=>`<path d="M${19+i*10} ${70-i*8}L${206+i*3} ${80-i*5}" stroke="#823f31" stroke-width="1.6" opacity=".6"/>`)}
-<path d="M96 0L211 59 250 89 200 84 95 28Z" fill="#753d3b" opacity=".22"/><path d="M150 21V-13L169-18 185-9V38Z" fill="#b47d5d" stroke="#774b3d" stroke-width="2"/><path d="M147-13l21-7 20 10-19 8Z" fill="#e4b58a" stroke="#815140"/>
-<path d="M154-3l14 6 16-6M154 9l14 6 16-6" fill="none" stroke="#88543f" opacity=".6"/>
+<path d="M16 74L200 74 238 56 238 164 200 182 16 182Z" fill="url(#lf-plaster)" stroke="#946a47" stroke-width="2"/>
+<path d="M200 74L238 56V164L200 182Z" fill="#c9a576"/><path d="M15 79L96 11 202 78Z" fill="url(#lf-plaster)" stroke="#946a47" stroke-width="2"/><path d="M42 65h111M58 51h74M76 36h37" stroke="#c6a474" stroke-width="2"/><rect x="84" y="49" width="25" height="23" rx="10" fill="#86a8a0" stroke="#896044" stroke-width="3"/><path d="M96 50v21M85 60h23" stroke="#f7dfb2" stroke-width="2"/>${repeat(10,i=>`<path d="M18 ${88+i*9}h180" stroke="#d7b57e" opacity=".48"/>`)}
+<path d="M96 0L134 -18 250 59 212 77Z" fill="#a85b48" stroke="#7b483b" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M119 15l38-18M142 31l38-18M165 46l38-18M188 61l38-18" stroke="#823f31" stroke-width="1.4" opacity=".55"/>
+<path d="M2 77L96 0 212 77 200 87 96 17 14 89Z" fill="url(#lf-roof)" stroke="#7b483b" stroke-width="3" stroke-linejoin="round"/>
+<path d="M151 27L169 38 185 30V-10L169-2 151-13Z" fill="#b47d5d" stroke="#774b3d" stroke-width="2"/>
+<path d="M169-2L185-10V30L169 38Z" fill="#98634c" stroke="#774b3d"/>
+<path d="M147-13l21-10 21 12-20 10Z" fill="#e4b58a" stroke="#815140" stroke-width="1.5"/>
+<path d="M152 0l17 10 15-8M152 12l17 10 15-8" fill="none" stroke="#88543f" opacity=".6"/>
 ${windows(37,101,40,43)}${windows(147,101,35,43)}
 <path d="M91 181v-47a23 23 0 0146 0v47Z" fill="#507b65" stroke="#6d4c38" stroke-width="4"/>
 <path d="M97 180v-45a17 17 0 0134 0v45" fill="none" stroke="#b2c3a0" stroke-width="2"/><circle cx="126" cy="153" r="3" fill="#e6ba62"/>
 <path d="M15 181H200v7H15Z" fill="#a28262"/><path d="M85 185h59l10 12H78Z" fill="#d4bd98" stroke="#9c8467"/>
 <path d="M30 154h54l-6 17H35Z" fill="#ad6747"/><path d="M32 154h50" stroke="#d39c71" stroke-width="3"/>${repeat(6,i=>`<circle cx="${37+8*i}" cy="${151-i%2*4}" r="4" fill="${i%2?'#f9c25f':'#f1a5a0'}"/>`)}
-<path d="M215 149v30h15v-30Z" fill="#866347"/><rect x="219" y="154" width="7" height="10" fill="#bed6bb"/>
+<path d="M215 140v30l15-7v-30Z" fill="#866347"/><rect x="219" y="144" width="7" height="10" fill="#bed6bb"/>
 </g>`;}
 export function barn(x=680,y=105,scale=1){return `<g transform="translate(${x} ${y}) scale(${scale})">
 <ellipse cx="131" cy="197" rx="143" ry="23" fill="#365635" opacity=".27"/>
-<path d="M16 78L208 78 246 103V189H16Z" fill="url(#lf-barn)" stroke="#6d493a" stroke-width="2"/><path d="M207 78l39 25v86h-39Z" fill="#995246"/><path d="M16 83L51 25 109 0 168 25 207 83Z" fill="url(#lf-barn)" stroke="#6d493a" stroke-width="2"/><path d="M50 33v49M65 22v60M80 15v67M95 7v75M122 8v74M137 16v66M152 23v59M167 34v48" stroke="#783f37" opacity=".5" stroke-width="1.6"/>
+<path d="M16 78L208 78 246 62V173L208 189H16Z" fill="url(#lf-barn)" stroke="#6d493a" stroke-width="2"/><path d="M207 78l39-16v111l-39 16Z" fill="#995246"/><path d="M16 83L51 25 109 0 168 25 207 83Z" fill="url(#lf-barn)" stroke="#6d493a" stroke-width="2"/><path d="M50 33v49M65 22v60M80 15v67M95 7v75M122 8v74M137 16v66M152 23v59M167 34v48" stroke="#783f37" opacity=".5" stroke-width="1.6"/>
 ${repeat(19,i=>`<path d="M${20+i*10} 82v104" stroke="#743a36" opacity=".47"/>`)}
-<path d="M5 87L49 28 109 0 169 28 220 86 206 94 157 40 109 17 61 40 18 94Z" fill="#82604d"/>
-<path d="M5 80L47 21 109 -7 171 21 218 80 203 89 158 33 109 10 60 33 19 89Z" fill="url(#lf-barnroof)" stroke="#4c5360" stroke-width="3"/>
-<path d="M171 21l48 14 44 64-45-19Z" fill="#546664" stroke="#45534d" stroke-width="2"/>${repeat(6,i=>`<path d="M${52+i*19} ${20+i%3*2}l38 48" stroke="#596866" stroke-width="1.7" opacity=".65"/>`)}
+<path d="M109-7L148-23 210 5 171 21Z" fill="#84958d" stroke="#45534d" stroke-width="2"/>
+<path d="M171 21L210 5 257 64 218 80Z" fill="#546664" stroke="#45534d" stroke-width="2"/>
+<path d="M5 80L47 21 109 -7 171 21 218 80 203 89 158 33 109 10 60 33 19 89Z" fill="url(#lf-barnroof)" stroke="#4c5360" stroke-width="3" stroke-linejoin="round"/>
+<path d="M130 2l39-16M150 11l39-16M187 41l39-16M203 61l39-16" stroke="#45534d" stroke-width="1.5" opacity=".55"/>
 <path d="M91 58h36v34H91Z" fill="#473e36" stroke="#e9c893" stroke-width="5"/><path d="M91 73h36M109 58v34" stroke="#e9c893" stroke-width="3"/>
 <rect x="59" y="112" width="101" height="77" rx="2" fill="#82453b" stroke="#f0d4aa" stroke-width="6"/>
 <path d="M110 112v77M62 115l46 70M108 115l-46 70M112 115l45 70M157 115l-45 70" stroke="#eac69d" stroke-width="5"/><path d="M104 150h12" stroke="#51372a" stroke-width="4"/>
@@ -120,7 +123,7 @@ ${arrival()}
 ${board()}
 <path d="M82 349Q500 342 918 349L965 611Q500 638 35 611Z" fill="#66894e" opacity=".54"/>
 <path d="M98 353Q500 344 902 353L933 609Q500 628 67 609Z" fill="#a1b879" stroke="#e1db9e" stroke-width="3"/>
-${fence(23,385,8,.4)}${fence(887,385,8,.4)}
+
 ${repeat(22,i=>{const x=20+i*45,y=622+Math.sin(i*2)*8;return `<g transform="translate(${x} ${y})"><path d="M0 0l-4-11m4 11 4-15" stroke="#487247" stroke-width="2"/><circle cx="-4" cy="-11" r="3" fill="${i%3?'#f2d47c':'#f7ead2'}"/><circle cx="4" cy="-15" r="3.5" fill="${i%2?'#f2d47c':'#d8959f'}"/></g>`;})}
 <g class="bird" transform="translate(760 70)" fill="none" stroke="#576d62" stroke-width="2.5" stroke-linecap="round"><path d="M0 0q7-7 14 0q7-7 14 0m15 8q5-5 10 0q5-5 10 0"/></g>
 `}
