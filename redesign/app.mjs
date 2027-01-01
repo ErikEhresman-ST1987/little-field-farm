@@ -264,13 +264,13 @@ function facilityPanel(){
  const slotUpgrade=a.slots<4?button('Buy slot '+(a.slots+1)+' · '+SLOT_COSTS[a.slots+1]+' coins','buy-slot',`data-id="${area}" data-slot="${a.slots+1}"`,'outline',state.coins<SLOT_COSTS[a.slots+1]):'<p class="sub">All four production slots unlocked.</p>';
  const list=Object.entries(RECIPES).filter(([id,r])=>r.facility===area&&itemUnlocked(state,id,true)&&(!ORCHARD_RECIPES[id]||Object.keys(r.needs).every(k=>!TREES[k]||state.orchard.trees[k]))).map(([id,r])=>{
   const enough=q=>Object.entries(r.needs).every(([k,n])=>state.inventory[k]>=n*q);
-  const requirements=q=>Object.entries(r.needs).map(([k,n])=>ITEMS[k].name+' '+state.inventory[k]+'/'+n*q).join(' · ');
+  const requirements=Object.entries(r.needs).map(([k,n])=>{const stock=state.inventory[k]||0;return `<span class="recipe-ingredient" data-short="${stock<n}" aria-label="${ITEMS[k].name}: ${n} required, ${stock} in stock${stock<n?', insufficient':''}">${itemArt(k)}<span class="ingredient-name">${ITEMS[k].name}</span><span class="ingredient-quantity"><b>${n}</b><span class="ingredient-stock">/${stock}</span></span></span>`;}).join('');
   const attrs=`data-id="${area}" data-recipe="${id}"`;
   const controls=button(w.pending.length?(capacity===2?'Queue 1':'Queue'):(capacity===2?'Make 1':'Make'),'produce',attrs+' data-q="1"','primary',full||!enough(1))+(capacity===2?button(w.pending.length?'Queue 2':'Make 2','produce',attrs+' data-q="2"','outline',full||!enough(2)):'');
-  return `<div class="rowline">${itemArt(id)}<div><strong>${r.name}</strong><span class="sub">${capacity===2?'1 batch: ':''}${requirements(1)}</span>${capacity===2?`<span class="sub">2 batches: ${requirements(2)}</span>`:''}<span class="sub">${when(recipeSeconds(r,a.level))} · sells for ${r.price} coins each</span></div><div class="actions">${controls}</div></div>`;
+  return `<div class="rowline recipe-row">${itemArt(id)}<div class="recipe-details"><strong>${r.name}</strong><div class="recipe-ingredients">${requirements}</div><span class="sub">${when(recipeSeconds(r,a.level))} · ${r.price} coins each</span></div><div class="actions">${controls}</div></div>`;
  }).join('');
  const upgrade=a.level===1?button('Improve equipment · '+f.upgrade+' coins','upgrade-facility',`data-id="${area}"`,'outline',busy||state.coins<f.upgrade)+'<p>25% shorter production times.</p>':a.level===2?button('Expand equipment · '+f.expansion+' coins','expand-facility',`data-id="${area}"`,'outline',busy||state.coins<f.expansion)+'<p>Make 1 or 2 batches at once, using ingredients for each batch.</p>':'<p>Expanded equipment · 2 batches in the same improved production time.</p>';
- return active+slotUpgrade+'<div class="recipe-list">'+list+'</div>'+upgrade;
+ return active+slotUpgrade+'<div class="recipe-list"><p class="recipe-key">Per batch · Required / In stock'+(capacity===2?' · Make 2 uses twice the ingredients':'')+'</p>'+list+'</div>'+upgrade;
 }
 function fiberGuidance(){
  const d=fiberDiscoveryStatus(state,time(),canSupply),title=ADVENTURES[d.id].title;
