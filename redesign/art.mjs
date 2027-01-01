@@ -77,9 +77,20 @@ export const sceneDefs=`<defs>
 <linearGradient id="lf-barnroof" x2=".5" y2="1"><stop stop-color="#b2beb1"/><stop offset="1" stop-color="#596c69"/></linearGradient>
 <linearGradient id="lf-glass" x2="0" y2="1"><stop stop-color="#b8ddd4"/><stop offset="1" stop-color="#578a88"/></linearGradient>
 <pattern id="lf-grass" width="46" height="35" patternUnits="userSpaceOnUse"><path d="M5 22l3-5 1 5m18-8 2-4 2 4m10 12 2-5" stroke="#3c693d" stroke-width="1.1" fill="none" opacity=".25"/><circle cx="18" cy="28" r="1.4" fill="#e8d892" opacity=".42"/></pattern>
-<g id="lf-tree"><ellipse cx="0" cy="4" rx="37" ry="10" fill="#365b35" opacity=".23"/><path d="M-7 0l3-48h9l5 48Z" fill="#916443" stroke="#705039" stroke-width="2"/><path d="M1-18l-15-24M4-20l14-22" stroke="#795438" stroke-width="4"/><g class="wind"><path d="M-47-42Q-62-59-44-75Q-48-94-27-103Q-17-123 3-113Q27-124 41-99Q63-94 56-74Q72-52 50-39Q43-20 17-27Q-8-15-24-30Q-44-24-47-42Z" fill="url(#lf-treeleaf)" stroke="#60824a" stroke-width="1.6"/><path d="M-35-83q-1-17 19-20M3-105q19-7 28 10M-38-52q15 12 26 3M13-67q16-10 28 4" fill="none" stroke="#c5d77f" stroke-width="4" opacity=".55" stroke-linecap="round"/><path d="M-18-36q13 7 27-4 19 7 31-6" fill="none" stroke="#476e43" stroke-width="4" opacity=".5"/></g></g>
+<clipPath id="lf-squirrel-ground" clipPathUnits="userSpaceOnUse"><rect x="-100" y="-27" width="200" height="75"/></clipPath><g id="lf-tree"><ellipse cx="0" cy="4" rx="37" ry="10" fill="#365b35" opacity=".23"/><path d="M-7 0l3-48h9l5 48Z" fill="#916443" stroke="#705039" stroke-width="2"/><path d="M1-18l-15-24M4-20l14-22" stroke="#795438" stroke-width="4"/><g class="wind"><path d="M-47-42Q-62-59-44-75Q-48-94-27-103Q-17-123 3-113Q27-124 41-99Q63-94 56-74Q72-52 50-39Q43-20 17-27Q-8-15-24-30Q-44-24-47-42Z" fill="url(#lf-treeleaf)" stroke="#60824a" stroke-width="1.6"/><path d="M-35-83q-1-17 19-20M3-105q19-7 28 10M-38-52q15 12 26 3M13-67q16-10 28 4" fill="none" stroke="#c5d77f" stroke-width="4" opacity=".55" stroke-linecap="round"/><path d="M-18-36q13 7 27-4 19 7 31-6" fill="none" stroke="#476e43" stroke-width="4" opacity=".5"/></g></g>
 <g id="lf-bush"><ellipse rx="29" ry="9" fill="#3c6338" opacity=".2"/><g class="g02-bush"><path d="M-28 1q-9-23 7-27q9-15 23-4q15-14 27 0q15 5 8 29Z" fill="url(#lf-treeleaf)" stroke="#62854d"/><path d="M-23-13q10-12 19-7m9-4q12-5 19 5" stroke="#ccda8c" stroke-width="3" fill="none" opacity=".7"/></g></g>
 </defs>`;
+
+function squirrelTree(x,y,s,side,id){
+ return `<g transform="translate(${x} ${y}) scale(${s})"><use href="#lf-tree"/><g clip-path="url(#lf-squirrel-ground)"><g transform="scale(${side} 1)"><g class="g06-route" data-squirrel-route="${id}"><g transform="scale(.82)">
+ <path d="M-5-5C-20-2-30-16-23-29C-17-40-4-34-8-24C-12-17-19-24-17-17Q-16-10-5-12Z" fill="#a66b3c" stroke="#754b30" stroke-width="1.4"/>
+ <path d="M-21-26Q-26-14-13-9" fill="none" stroke="#d49a5c" stroke-width="2.5" stroke-linecap="round"/>
+ <ellipse cx="0" cy="-7" rx="11" ry="8" fill="#b97c46" stroke="#795033"/><ellipse cx="5" cy="-5" rx="5" ry="6" fill="#e8c79c"/>
+ <circle cx="10" cy="-14" r="7" fill="#bd834d" stroke="#795033"/><path d="M6-19Q3-30 10-24L12-19M13-20Q15-27 18-22L17-17" fill="#a66b3c" stroke="#795033"/>
+ <circle cx="13" cy="-15" r="1.6" fill="#30271f"/><circle cx="17" cy="-11" r="1.5" fill="#493426"/><path d="M-6 0h8m6-7 6 3" stroke="#795033" stroke-width="2.5" stroke-linecap="round"/>
+ </g></g></g></g></g>`;
+}
+
 export function landscape(layout='wide'){const sc=SCENES[layout];return `<svg class="scene" viewBox="0 0 ${sc.w} ${sc.h}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 ${sceneDefs}
 ${layout==='portrait'?`<rect width="600" height="980" fill="url(#lf-sky)"/>
@@ -93,7 +104,7 @@ ${layout==='portrait'?`<rect width="600" height="980" fill="url(#lf-sky)"/>
 <path d="M-10 291Q150 273 300 292T610 286M-10 423Q160 392 300 415T610 419" fill="none" stroke="#c0a879" stroke-width="51" opacity=".35"/>
 <path d="M-10 287Q150 269 300 288T610 282M-10 419Q160 388 300 411T610 415" fill="none" stroke="#e3cfa0" stroke-width="42"/>
 <path d="M300 288Q320 347 300 411V853" fill="none" stroke="#dcc28b" stroke-width="26" opacity=".7"/>
-${tree(12,268,.75)}${tree(589,271,.74)}${tree(293,240,.62)}
+${squirrelTree(12,268,.75,1,"left")}${squirrelTree(589,271,.74,-1,"right")}${squirrelTree(293,240,.62,1,"center")}
 ${house(31,104,.92)}${barn(324,101,.92)}
 ${bush(18,304,.55)}${bush(584,306,.6)}
 ${fence(27,304,4,.62)}${fence(449,304,4,.62)}
@@ -116,7 +127,7 @@ ${repeat(14,i=>{const x=20+i*43,y=867+Math.sin(i*2)*4;return `<g transform="tran
 <path d="M0 306Q176 252 305 284T534 308Q741 225 1000 280" fill="none" stroke="#e3cfa0" stroke-width="54" stroke-linecap="round"/>
 <path d="M499 240Q480 284 502 326T505 615" fill="none" stroke="#dcc28b" stroke-width="36" opacity=".83"/>
 <path d="M0 341Q130 317 224 340M775 333q120-35 225-12" fill="none" stroke="#d2b488" stroke-width="2" stroke-dasharray="11 17"/>
-${tree(43,257,.95)}${tree(964,264,1.03)}${tree(352,225,.62)}${tree(639,226,.6)}
+${squirrelTree(43,257,.95,1,"left")}${squirrelTree(964,264,1.03,-1,"right")}${squirrelTree(352,225,.62,1,"center-left")}${squirrelTree(639,226,.6,-1,"center-right")}
 ${fence(0,264,2,.9)}${fence(335,244,3,.8)}${fence(580,242,3,.8)}${fence(940,264,3,.8)}
 ${house()}${stand()}${barn()}
 ${bush(47,314,.7)}${bush(341,296,.55)}${bush(951,316,.75)}
