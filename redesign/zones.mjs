@@ -1,5 +1,5 @@
 // Connected farm scenes. All paths are explicit, reciprocal, free to traverse.
-import {sceneDefs,tree,bush,fence,barn,gateArt} from './art.mjs';
+import {sceneDefs,tree,bush,fence,barn,gateArt,squirrelTree} from './art.mjs';
 import {TREES} from './orchard.mjs';
 import {FIBER_ANIMALS} from './fiber.mjs';
 import {BASE_ANIMALS,FACILITIES} from './production.mjs';
@@ -144,7 +144,7 @@ export function zoneLandscape(zone,layoutName,owned={}){
  <g class="cloud" fill="#fff9df" opacity=".78"><path d="M15 49q24-21 47-8q6-24 36-22q27-1 34 22q29-10 45 9q-10 17-37 17H39q-23 0-24-18Z"/></g>
  <path d="M0 135Q${w*.2} 10 ${w*.4} 92T${w*.75} 80T${w} 90V${h}H0Z" fill="#a6b8a1"/>
  <path d="M0 165Q${w*.2} 60 ${w*.45} 135T${w} 122V${h}H0Z" fill="url(#lf-field)"/><rect y="130" width="${w}" height="${h-130}" fill="url(#lf-grass)"/>
- ${repeat(p?9:14,i=>tree(i*78+Math.sin(i*2.1)*9,(p?98:145)+Math.cos(i*1.5)*8,.43+(i%4)*.095))}
+ ${repeat(p?9:14,i=>{const x=i*78+Math.sin(i*2.1)*9,y=(p?98:145)+Math.cos(i*1.5)*8,s=.43+(i%4)*.095;return (p?[1,3,5,6]:[1,4,7,10,12]).includes(i)?squirrelTree(x,y,s,i%2?1:-1,zone+'-'+i):tree(x,y,s);})}
  <path d="M0 ${p?742:520}Q${w*.5} ${p?710:486} ${w} ${p?742:520}" fill="none" stroke="#dfc99b" stroke-width="${p?46:61}" stroke-linecap="round"/>
  ${zone==='orchard'?'<g fill="none" stroke="#ddc697" stroke-width="14" opacity=".8">'+(p?'<path d="M300 138V748"/>':'<path d="M350 140V517M650 140V517M70 310H930"/>')+'</g>':''}
  ${sc.hotspots.map(r=>canTravel(zone,r.id)?gateArt(r.x,r.y,r.w,r.h,GRAPH[zone].indexOf(r.id)===1?0:180):zone==='orchard'?orchardPlot(r):(zone==='pasture'||zone==='fiber-pasture')?pen(r.id,r,owned[r.id],p):workshop(r.id,r,p)).join('')}
