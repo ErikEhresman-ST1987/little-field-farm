@@ -98,7 +98,7 @@ function initScene(){
  $('farm').dataset.layout=layout;$('farm').dataset.zone=zone;$('farm').setAttribute('aria-label',zoneNames[zone]+' map');
  $('zone-name').textContent=zoneNames[zone];
  $('landscape').innerHTML=zone==='home'?landscape(layout):zoneLandscape(zone,layout,Object.fromEntries(Object.entries(state?.animals||{}).map(([id,a])=>[id,a.level>0])));
- if(zone==='home')startSquirrel();
+ startSquirrel();
  $('plots').innerHTML=sc.plots.map((p,i)=>`<button class="plot" data-action="bed" data-index="${i}" style="${rectStyle(p,sc)}"><span class="plot-label"></span></button>`).join('');
  $('map-actions').innerHTML=sc.hotspots.map(p=>{const route=canTravel(zone,p.id);return `<button class="hotspot" ${route?'data-route="true" data-destination="'+p.id+'"':'data-area="'+p.id+'" aria-haspopup="dialog"'} aria-label="${p.label}" style="${rectStyle(p,sc)}"><span><span class="hot-name">${p.label}</span><span class="map-status" hidden></span></span></button>`;}).join('');
  updatePlots();updateMap();
