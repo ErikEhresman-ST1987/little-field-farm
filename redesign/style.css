@@ -119,3 +119,22 @@ body[data-suspended=true] :is(.g04-wave,.g04-glance){animation-play-state:paused
 @keyframes g05-spin{to{transform:rotate(360deg)}}
 body[data-suspended=true] :is(.g05-smoke,.g05-wheel){animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.g05-smoke,.g05-wheel{animation:none!important}}
+
+/* G06: one tree-local visit, then a variable hidden interval. */
+.g06-route{opacity:0;pointer-events:none;transform-box:view-box;transform-origin:0 0}
+.g06-route.g06-active{animation:g06-visit 12s linear var(--g06-wait,3s) 1 both}
+@keyframes g06-visit{
+0%{opacity:0;transform:translate(0,-32px) rotate(90deg)}
+3%{opacity:1;transform:translate(0,-18px) rotate(90deg)}
+10%{opacity:1;transform:translate(0,3px) rotate(0deg)}
+14%{transform:translate(12px,-7px)}18%{transform:translate(24px,4px)}
+22%{transform:translate(35px,-7px)}26%,58%{transform:translate(46px,4px)}
+61%{transform:translate(46px,4px) scaleX(-1)}
+65%{transform:translate(35px,-6px) scaleX(-1)}69%{transform:translate(24px,4px) scaleX(-1)}
+73%{transform:translate(12px,-6px) scaleX(-1)}77%{transform:translate(0,3px) scaleX(-1)}
+82%{opacity:1;transform:translate(0,-6px) rotate(-90deg)}
+93%{opacity:1;transform:translate(0,-36px) rotate(-90deg)}
+100%{opacity:0;transform:translate(0,-44px) rotate(-90deg)}
+}
+body[data-suspended=true] .g06-route{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.g06-route{animation:none!important;opacity:0!important}}
