@@ -2,7 +2,7 @@ import {beforeFiber} from './test-fixtures.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fresh,transition,validate,migrate,restore,backup,openStore,ITEMS,CROPS,priorItemIds,EVENTS,KEY} from './model.mjs';
-import {ADVENTURES,INTRO_ADVENTURE_IDS,WAIT_MS,SPECIAL_RECIPES,SPECIAL_ITEMS,CONTRACTS,currentContract,contractReward,itemUnlocked,totalDeliveries} from './opportunities.mjs';
+import {ADVENTURES,INTRO_ADVENTURE_IDS,WAIT_MS,SPECIAL_RECIPES,SPECIAL_ITEMS,CONTRACTS,currentContract,contractReward,itemUnlocked,totalDeliveries,opportunityCandidate,fiberDiscoveryStatus,WAIT_DELIVERIES} from './opportunities.mjs';
 import {TREE_IDS} from './orchard.mjs';
 import {RECIPES,recipeSeconds} from './production.mjs';
 import {canSupply,eligible} from './events.mjs';
@@ -23,8 +23,42 @@ test('five personal deliveries plus all prerequisites, only one offer, fair defe
  s=mature();for(const id of INTRO_ADVENTURE_IDS)s=deliver(s,id,5);s=advance(s);assert.equal(s.opportunities.active,'juliette');assert.equal(advance(s,T+WAIT_MS*10),s);
  s=step(s);assert.equal(s.opportunities.progress.juliette.stage,1);const old=stepAction(s);s=act(s,stepAction(s,'defer-adventure'));assert.equal(s.opportunities.active,null);assert.equal(s.opportunities.progress.juliette.stage,1);
  deny(s,old,T+WAIT_MS);assert.equal(advance(s,T+WAIT_MS).opportunities.active,null);s=deliver(s,'andy',10);assert.equal(advance(s,T+WAIT_MS-1).opportunities.active,null);s=advance(s,T+WAIT_MS);assert.equal(s.opportunities.active,'andy');
- for(const next of ['keiko','felix','juliette']){s=act(s,stepAction(s,'defer-adventure'),T+WAIT_MS*s.opportunities.serial);s=deliver(s,'andy',10);s=advance(s,s.opportunities.last.at+WAIT_MS);assert.equal(s.opportunities.active,next);}
+ for(const next of ['keiko','felix','andy','juliette']){s=act(s,stepAction(s,'defer-adventure'),T+WAIT_MS*s.opportunities.serial);s=deliver(s,'andy',10);s=advance(s,s.opportunities.last.at+WAIT_MS);assert.equal(s.opportunities.active,next);}
  assert.equal(s.opportunities.progress.juliette.stage,1);assert.ok(itemUnlocked(s,'orchard-crumble',true));assert.equal(canSupply(s,'orchard-crumble'),false);
+});
+test('mature relationships determine equal-offer priority, preserving shared pacing and full Felix unlock',()=>{
+ // Reconstruct the relevant reported progression via valid in-game actions, not an operator backup.
+ let s=mature();s=deliver(s,'keiko',5);s=advance(s);assert.equal(s.opportunities.active,'keiko');
+ s=step(s);s=step(s);
+ for(const [id,n] of [['juliette',5],['andy',22],['keiko',8],['felix',61]])s=deliver(s,id,n);
+ const snapshot=structuredClone(s),now=s.opportunities.last.at+WAIT_MS;
+ assert.equal(opportunityCandidate(s,now-1,canSupply),null);
+ assert.equal(fiberDiscoveryStatus(s,now-1,canSupply).waitMs,1);
+ assert.equal(opportunityCandidate(s,now,canSupply),'felix');
+ assert.deepEqual(s,snapshot);
+ s=restore(backup(s,now));s=advance(s,now);
+ assert.equal(s.opportunities.active,'felix');assert.equal(fiberDiscoveryStatus(s,now,canSupply).active,'felix');
+ assert.equal(advance(s,now+WAIT_MS*10),s);
+ s=step(s,now);s=step(s,now);assert.equal(fiberDiscoveryStatus(s,now,canSupply).id,'fiber');
+ assert.equal(fiberDiscoveryStatus(s,now,canSupply).deliveriesNeeded,WAIT_DELIVERIES);
+ s=deliver(s,'andy',WAIT_DELIVERIES,now);
+ assert.equal(opportunityCandidate(s,now+WAIT_MS-1,canSupply),null);
+ assert.equal(opportunityCandidate(s,now+WAIT_MS,canSupply),'fiber');
+ s=advance(s,now+WAIT_MS);s=step(s,now+WAIT_MS);s=step(s,now+WAIT_MS);
+ assert.ok(fiberDiscoveryStatus(s,now+WAIT_MS,canSupply).done);
+ const coins=s.coins;s=act(s,{type:'buy-fiber-pasture'},now+WAIT_MS);
+ assert.equal(s.coins,coins-600);assert.ok(s.fiberPasture);assert.deepEqual(restore(backup(s,now)),s);
+});
+test('fiber guidance reports actual supply, relationship, active adventure and independent pacing blockers',()=>{
+ let s=fresh(T),d=fiberDiscoveryStatus(s,T,canSupply);
+ assert.equal(d.id,'felix');assert.equal(d.relationshipNeeded,5);assert.ok(d.missingSupplies.includes('yarn'));assert.ok(d.missingSupplies.includes('peach-preserves'));assert.equal(d.active,null);
+ s=mature();s=deliver(s,'juliette',5);s=advance(s);
+ s=deliver(s,'felix',61);
+ d=fiberDiscoveryStatus(s,T,canSupply);assert.equal(d.active,'juliette');assert.equal(d.relationshipNeeded,0);assert.deepEqual(d.missingSupplies,[]);
+ s=act(s,stepAction(s,'defer-adventure'),T);
+ d=fiberDiscoveryStatus(s,T,canSupply);assert.equal(d.waitMs,WAIT_MS);assert.equal(d.deliveriesNeeded,WAIT_DELIVERIES);
+ d=fiberDiscoveryStatus(s,T+WAIT_MS,canSupply);assert.equal(d.waitMs,0);assert.equal(d.deliveriesNeeded,WAIT_DELIVERIES);
+ s=deliver(s,'felix',WAIT_DELIVERIES);d=fiberDiscoveryStatus(s,T+WAIT_MS,canSupply);assert.equal(d.deliveriesNeeded,0);assert.equal(d.next,'felix');
 });
 test('Juliette actual trial batches, gated recurring orders, stale stage protection and permanent unlock',()=>{
  let s=offer('juliette');const before=s.coins;deny(s,stepAction(s));deny(s,{type:'produce',id:'bakery',recipe:'orchard-crumble'});s=step(s);assert.equal(s.coins,before);
@@ -81,7 +115,7 @@ test('R05 offline shell installs complete module graph and serves cached navigat
  let pending;registered.install({waitUntil:p=>pending=p});await pending;
  for(const [path,src] of cached){if(path.endsWith('.mjs'))for(const m of src.matchAll(/from ['"](.+?)['"]/g))assert.ok(cached.has(m[1]),m[1]);}
  assert.ok(cached.has('./opportunities.mjs'));registered.activate({waitUntil:p=>pending=p});await pending;assert.deepEqual(removed,['little-field-farm-redesign-shell-r06-1']);
- for(const [pathname,mode,expected] of [['','navigate','R07 preview'],['opportunities.mjs','cors','A Taste of the Orchard']]){
+ for(const [pathname,mode,expected] of [['','navigate','R07a preview'],['opportunities.mjs','cors','A Taste of the Orchard']]){
   registered.fetch({request:{method:'GET',mode,url:self.registration.scope+pathname},respondWith:p=>pending=p});assert.ok((await pending).includes(expected));
  }
 });

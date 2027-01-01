@@ -1,6 +1,6 @@
 import {FIBER_PASTURE_COST,FIBER_ANIMALS} from './fiber.mjs';
 import {FESTIVAL_PREP,EXHIBITS} from './festival.mjs';
-import {ADVENTURES,itemUnlocked,opportunityCandidate,hasGoods,currentContract,contractReward,completedAdventure,adventureHost} from './opportunities.mjs';
+import {ADVENTURES,itemUnlocked,opportunityCandidate,hasGoods,currentContract,contractReward,completedAdventure,adventureHost,fiberDiscoveryStatus} from './opportunities.mjs';
 import {NEIGHBOR_IDS,currentRequest,requestReady,requestReward,relationship,nextRelationship,milestoneGift,thanks} from './neighbors.mjs';
 import {ORCHARD_COST,TREES,TREE_IDS,ORCHARD_RECIPES,treePhase,treeYield,TREE_LIFESPAN,RENEWAL_NOTICE,replacementCost,harvestsRemaining} from './orchard.mjs';
 import {orchardTreeArt} from './orchard-art.mjs';
@@ -256,9 +256,25 @@ function facilityPanel(){
  const upgrade=a.level===1?button('Improve equipment · '+f.upgrade+' coins','upgrade-facility',`data-id="${area}"`,'outline',busy||state.coins<f.upgrade)+'<p>25% shorter production times.</p>':a.level===2?button('Expand equipment · '+f.expansion+' coins','expand-facility',`data-id="${area}"`,'outline',busy||state.coins<f.expansion)+'<p>Make 1 or 2 batches at once, using ingredients for each batch.</p>':'<p>Expanded equipment · 2 batches in the same improved production time.</p>';
  return active+slotUpgrade+'<div class="recipe-list">'+list+'</div>'+upgrade;
 }
+function fiberGuidance(){
+ const d=fiberDiscoveryStatus(state,time(),canSupply),title=ADVENTURES[d.id].title;
+ const name=id=>id==='festival'?'Harvest Festival':ADVENTURES[id].title;
+ if(d.active===d.id)return 'Felix has an invitation ready: '+title+'. Visit Arrival & neighbors on the Home Farm to continue.';
+ const lines=[d.id==='felix'?'First complete '+title+' with Felix.':'Next: '+title+' with Felix.'];
+ if(d.relationshipNeeded)lines.push('Complete '+d.relationshipNeeded+' more personal request'+(d.relationshipNeeded===1?'':'s')+' for Felix.');
+ if(d.missingSupplies.length)lines.push('Make these goods available through your farm and workshops: '+d.missingSupplies.map(id=>ITEMS[id].name).join(', ')+'. You do not need them in stock to receive the invitation.');
+ if(d.active)lines.push('Another opportunity is open: '+name(d.active)+'. Complete or defer it to make room for the next invitation.');
+ else {
+  if(d.waitMs)lines.push('Next discovery window in about '+Math.ceil(d.waitMs/60000)+' minute'+(d.waitMs>60000?'s':'')+'.');
+  if(d.deliveriesNeeded)lines.push('Complete '+d.deliveriesNeeded+' more personal request'+(d.deliveriesNeeded===1?'':'s')+' with any neighbor.');
+  if(d.next&&d.next!==d.id)lines.push('The next invitation is '+name(d.next)+'.');
+  if(d.next===d.id)lines.push('Felix is ready to invite you. Visit Arrival & neighbors.');
+ }
+ return lines.join(' ');
+}
 function fiberLandPanel(){
  if(state.fiberPasture)return '<p>Your specialty livestock are ready to welcome.</p><button class="primary" data-destination="fiber-pasture">Enter Fiber Pasture</button>';
- if(!completedAdventure(state,'fiber'))return '<p>Felix may discover a specialty livestock opportunity as your merchant partnership grows. Complete his Threads of the Pasture adventure to unlock this land.</p>';
+ if(!completedAdventure(state,'fiber'))return '<p>Complete Felix’s Threads of the Pasture adventure to unlock this land.</p><div class="status-strip"><p id="fiber-guidance">'+fiberGuidance()+'</p></div>';
  return '<p>Felix has arranged access to a quiet pasture for Angora goats and alpacas. Buy the land once, then welcome each group separately.</p>'+button('Buy pasture · '+FIBER_PASTURE_COST+' coins','buy-fiber-pasture','','primary',state.coins<FIBER_PASTURE_COST);
 }
 function orchardLandPanel(){
@@ -290,6 +306,7 @@ function render(){text('coins',state.coins);initScene();updatePlots();updateMap(
 function tick(){
  if(!state||document.hidden)return;
  if(syncOpportunities()&&dialog.open&&area==='arrival')renderPanel();
+ if(dialog.open&&area==='fiber-land'){const el=$('fiber-guidance');if(el){const next=fiberGuidance();if(el.textContent!==next)el.textContent=next;}}
  updatePlots();updateMap();
  if(dialog.open&&area==='crops'){
   const b=state.beds[selected],p=phase(b,time()),h=document.querySelector('[data-action=harvest]');

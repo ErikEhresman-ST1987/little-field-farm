@@ -55,17 +55,39 @@ export const totalDeliveries=s=>INTRO_ADVENTURE_IDS.reduce((n,id)=>n+s.neighbors
 export const completedAdventure=(s,id)=>s.opportunities?.progress[id]?.done===true;
 export const itemUnlocked=(s,id,trial=false)=>FIBER_ITEMS.includes(id)?completedAdventure(s,'fiber')&&(!FIBER_REQUIREMENTS[id]||!!s.animals?.[FIBER_REQUIREMENTS[id]]?.level):!own(SPECIAL_ITEMS,id)||completedAdventure(s,SPECIAL_ITEMS[id])||(trial&&s.opportunities?.progress[SPECIAL_ITEMS[id]]?.stage>=1);
 export const freshOpportunities=()=>({active:null,serial:0,last:null,progress:Object.fromEntries(ADVENTURE_IDS.map(id=>[id,{stage:0,done:false,offers:0}])),contract:null});
+// Both the scheduler and contextual guidance use these exact requirements.
+function adventureRequirements(s,id,canSupply){
+ const missingSupplies=[...new Set(ADVENTURES[id].steps.flatMap(step=>Object.keys(step.needs)))].filter(k=>SPECIAL_ITEMS[k]!==id&&!canSupply(s,k));
+ if(id==='keiko'&&(!canSupply(s,'milk')||!s.facilities.creamery.level))missingSupplies.push('passionfruit-smoothie');
+ return {relationshipNeeded:Math.max(0,threshold(id)-s.neighbors[adventureHost(id)].completed),
+  prerequisite:id==='fiber'&&!completedAdventure(s,'felix')?'felix':null,missingSupplies};
+}
+function discoveryWindow(s,now){
+ const last=s.opportunities.last;
+ return {active:s.festival?.active?'festival':s.opportunities.active,
+  waitMs:last?Math.max(0,last.at+WAIT_MS-now):0,
+  deliveriesNeeded:last?Math.max(0,last.deliveries+WAIT_DELIVERIES-totalDeliveries(s)):0};
+}
 export function opportunityCandidate(s,now,canSupply){
- const o=s.opportunities;if(o.active||s.festival?.active||o.last&&(now<o.last.at+WAIT_MS||totalDeliveries(s)<o.last.deliveries+WAIT_DELIVERIES))return null;
+ const o=s.opportunities,w=discoveryWindow(s,now);
+ if(w.active||w.waitMs||w.deliveriesNeeded)return null;
  const options=ADVENTURE_IDS.filter(id=>{
-  const p=o.progress[id];return !p.done&&s.neighbors[adventureHost(id)].completed>=threshold(id)&&(id!=='fiber'||completedAdventure(s,'felix'))&&ADVENTURES[id].steps.every(step=>Object.keys(step.needs).every(k=>SPECIAL_ITEMS[k]===id||canSupply(s,k)))&&
-  (id!=='keiko'||canSupply(s,'milk')&&s.facilities.creamery.level>0);
+  if(o.progress[id].done)return false;
+  const r=adventureRequirements(s,id,canSupply);
+  return !r.relationshipNeeded&&!r.prerequisite&&!r.missingSupplies.length;
  });
- const next=options.sort((a,b)=>o.progress[a].offers-o.progress[b].offers)[0];
- // First festival follows Andy's picnic and the same discovery gate. Deferring
- // increases its offer count, allowing less-offered adventures to take priority.
+ // Least-offered stays primary to prevent starvation after deferral; stronger
+ // relationships win equal offer counts, then the authored order breaks ties.
+ const next=options.sort((a,b)=>o.progress[a].offers-o.progress[b].offers||
+  s.neighbors[adventureHost(b)].completed-s.neighbors[adventureHost(a)].completed)[0];
+ // Preserve the festival's existing equal-offer priority and shared gate.
  if(festivalEligible(s,canSupply)&&(!next||s.festival.offers<=o.progress[next].offers))return 'festival';
  return next||null;
+}
+export function fiberDiscoveryStatus(s,now,canSupply){
+ const id=completedAdventure(s,'felix')?'fiber':'felix';
+ return {id,done:completedAdventure(s,'fiber'),...adventureRequirements(s,id,canSupply),
+  ...discoveryWindow(s,now),next:opportunityCandidate(s,now,canSupply)};
 }
 export function offerOpportunity(s,now,canSupply){
  const id=opportunityCandidate(s,now,canSupply);if(!id)return false;

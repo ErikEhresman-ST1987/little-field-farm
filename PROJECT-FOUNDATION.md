@@ -1,5 +1,5 @@
 # Little Field Farm — Project Foundation
-**Version:** 2.5 | **Approved:** 2026-12-19 (legacy-save migration excluded)
+**Version:** 2.6 | **Approved:** 2026-12-19 (legacy-save migration excluded)
 **Destination:** [GOAL-BOX.md](GOAL-BOX.md) | **Operational state and conditional roadmap:** [PROJECT-CONTINUITY.md](PROJECT-CONTINUITY.md)
 
 ## Direction and environment
@@ -28,7 +28,7 @@ Relationships with community members should gradually reveal meaningful opportun
 - Ordinary purchases and improvements should remain directly accessible where appropriate.
 - Each neighbor should offer opportunities consistent with their established personality, profession and community role.
 - New opportunities should emerge gradually through enjoyable, ordinary gameplay rather than compulsory grinding.
-- Preserve shared discovery pacing, optional participation and freedom from relationship decay or adventure deadlines.
+- Preserve shared discovery pacing, optional participation and freedom from relationship decay or adventure deadlines. R07a (2027-01-01): among eligible character adventures, prioritize least-offered first for fair deferral, then stronger relationships (completed personal requests), then stable authored order. Retain the shared single slot, both existing pacing gates, and the established festival tie priority. Locked expansion entrances should explain current actionable prerequisites and pacing without requiring blind grinding or exposing unrelated future content.
 - Existing unlocked capabilities shall not be retroactively restricted.
 
 The objective is to make farm development feel like a natural consequence of growing involvement in a living community, rather than simply purchasing items from an expanding catalog. Apply this principle when planning future areas, including the vineyard; exact adventures, unlocks, prices and implementation require separate approval.
