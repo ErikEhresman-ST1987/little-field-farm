@@ -76,6 +76,19 @@ function pick(index,trigger){
  selected=index;areaTo('crops',trigger);
 }
 function rectStyle(p,sc){return 'left:'+p.x/sc.w*100+'%;top:'+p.y/sc.h*100+'%;width:'+p.w/sc.w*100+'%;height:'+p.h/sc.h*100+'%';}
+// G06: cosmetic randomness only; no save state or new interval.
+function startSquirrel(previous=null){
+ const routes=[...$('landscape').querySelectorAll('[data-squirrel-route]')];
+ if(!routes.length)return;
+ const choices=routes.filter(el=>el!==previous);
+ const next=choices[Math.floor(Math.random()*choices.length)]||routes[0];
+ next.style.setProperty('--g06-wait',(previous?20+Math.random()*40:3+Math.random()*5)+'s');
+ next.classList.add('g06-active');
+}
+$('landscape').addEventListener('animationend',e=>{
+ if(e.animationName!=='g06-visit'||!e.target.matches('[data-squirrel-route]'))return;
+ e.target.classList.remove('g06-active');startSquirrel(e.target);
+});
 function initScene(){
  const next=portraitQuery.matches?'portrait':'wide';
  const sig=zone+':'+next+':'+((zone==='pasture'||zone==='fiber-pasture')&&state?Object.values(state.animals).map(a=>!!a.level).join(''):'');
@@ -85,6 +98,7 @@ function initScene(){
  $('farm').dataset.layout=layout;$('farm').dataset.zone=zone;$('farm').setAttribute('aria-label',zoneNames[zone]+' map');
  $('zone-name').textContent=zoneNames[zone];
  $('landscape').innerHTML=zone==='home'?landscape(layout):zoneLandscape(zone,layout,Object.fromEntries(Object.entries(state?.animals||{}).map(([id,a])=>[id,a.level>0])));
+ if(zone==='home')startSquirrel();
  $('plots').innerHTML=sc.plots.map((p,i)=>`<button class="plot" data-action="bed" data-index="${i}" style="${rectStyle(p,sc)}"><span class="plot-label"></span></button>`).join('');
  $('map-actions').innerHTML=sc.hotspots.map(p=>{const route=canTravel(zone,p.id);return `<button class="hotspot" ${route?'data-route="true" data-destination="'+p.id+'"':'data-area="'+p.id+'" aria-haspopup="dialog"'} aria-label="${p.label}" style="${rectStyle(p,sc)}"><span><span class="hot-name">${p.label}</span><span class="map-status" hidden></span></span></button>`;}).join('');
  updatePlots();updateMap();
