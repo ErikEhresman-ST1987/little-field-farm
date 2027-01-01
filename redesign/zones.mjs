@@ -82,7 +82,7 @@ function bakery(){
  return `<g data-art="bakery-building">${shadow(134,192,119,12)}
  <path d="M23 66h184l29 21v102H23Z" fill="#bc8465" stroke="#815b46" stroke-width="2.5"/><path d="M207 66l29 21v102h-29Z" fill="#9c7057"/>
  ${brick(27,73,176,113)}<path d="M28 184h175v5H28" fill="#87654a"/>
- <path d="M165 37V-2h28v54" fill="#af785c" stroke="#805644" stroke-width="2.5"/><path d="M161-3h37v8h-37Z" fill="#ca9270" stroke="#805644"/>
+ <path d="M165 37V-2h28v54" fill="#af785c" stroke="#805644" stroke-width="2.5"/><path d="M161-3h37v8h-37Z" fill="#ca9270" stroke="#805644"/><g transform="translate(179 -5)">${repeat(3,i=>`<circle class="g05-smoke" cx="0" cy="-4" r="6" style="animation-delay:${-i*2.5}s" fill="#f8f2df" opacity="0"/>`)}</g>
  <path d="M95 12h95l49 59H95Z" fill="#a45c47"/><path d="M10 71L95 12h95l49 59-32 1-35-43H96L35 77Z" fill="#a25845" stroke="#75493c" stroke-width="3"/><path d="M95 12h95l49 59-32 1-35-43H96Z" fill="#8f4f43"/>${shingles(104,19,69,4)}
  <path d="M27 70L95 12l84 58Z" fill="#e1c99f" stroke="#906e4e" stroke-width="2"/><path d="M32 70h142M95 20v48M55 51h79" stroke="#99764d" stroke-width="2"/>
  <rect x="66" y="44" width="58" height="22" rx="3" fill="#f3dfae" stroke="#936c46" stroke-width="1.4"/><text x="95" y="59" text-anchor="middle" font-family="Georgia,serif" font-weight="bold" font-size="12" fill="#6d4833">BAKERY</text>
@@ -104,7 +104,7 @@ function creamery(){
  ${awning(29,119,137,'#79a39a','#fff2cc')}<path d="M24 170h146v9H24Z" fill="#bc9161" stroke="#876647" stroke-width="1.5"/>
  <g transform="translate(110 166)"><path d="M-7-22H7L4 0h-8Z" fill="#d78ba5" stroke="#896b76" stroke-width="1.3"/><path d="M0-22l3-8h5" stroke="#f1e5c4" stroke-width="2" fill="none"/></g>
  <g transform="translate(136 166)"><path d="M-7-22H7L4 0h-8Z" fill="#e5bf6c" stroke="#9b8957" stroke-width="1.3"/><path d="M0-22l3-8h5" stroke="#f1e5c4" stroke-width="2" fill="none"/></g>
- <path d="M193 91h41l13 15v81h-54Z" fill="#d8d4ad" stroke="#9b8863" stroke-width="2"/><path d="M185 92l21-28 35 14 14 18h-19l-21-17-17 17Z" fill="#789d97" stroke="#4e7777" stroke-width="2"/>${glass(210,117,25,32)}
+ <path d="M193 91h41l13 15v81h-54Z" fill="#d8d4ad" stroke="#9b8863" stroke-width="2"/><path d="M185 92l21-28 35 14 14 18h-19l-21-17-17 17Z" fill="#789d97" stroke="#4e7777" stroke-width="2"/>${glass(210,117,25,32)}<g transform="translate(214 86)"><circle r="12" fill="#d6dfce" stroke="#607b70" stroke-width="2"/><g class="g05-wheel" style="transform-origin:0px 0px"><path d="M0-9Q9-10 4-2L0 0Q10 9 2 5L0 0Q-9 10-5 2L0 0Q-10-9-2-5Z" fill="#6d9187"/><circle r="2.5" fill="#45695f"/></g></g>
  ${churn(211,155,.95)}${churn(184,164,.82)}
  ${crate(22,175,48,20)}${repeat(7,i=>fruit(27+i*6,174-i%2*3,i%2?'#d98170':'#d9b459'))}
  ${crate(75,181,39,16)}${repeat(5,i=>fruit(79+i*7,181-i%2*4,i%2?'#d9b459':'#88a260'))}
@@ -118,7 +118,7 @@ function textile(){
  <path d="M30 73L59 8l64 62Z" fill="#dac4a0" stroke="#825f44" stroke-width="2"/><path d="M59 12v60M38 55h69" stroke="#8e6c4a" stroke-width="4"/>
  <path d="M24 79h200M25 185h199M32 77v106m48-106v106m72-106v106m66-106v106" stroke="#916c4b" stroke-width="6"/><path d="M32 79l39 31M151 82l-31 33m97-34-32 25" stroke="#a4825e" stroke-width="3"/>
  <rect x="88" y="47" width="91" height="24" rx="3" fill="#f1e0bb" stroke="#8a6e4f" stroke-width="1.5"/><text x="133" y="63" text-anchor="middle" font-family="Georgia,serif" font-size="11" font-weight="bold" fill="#6a5948">WEAVING</text>
- ${glass(39,93,32,43)}${glass(160,92,48,52)}
+ ${glass(39,93,32,43)}<g transform="translate(55 115)"><circle r="12" fill="#d4b48a" stroke="#78583d" stroke-width="2"/><g class="g05-wheel" style="transform-origin:0px 0px"><path d="M-10 0H10M0-10V10M-7-7L7 7M-7 7L7-7" stroke="#78583d" stroke-width="2"/><circle r="3" fill="#78583d"/></g></g>${glass(160,92,48,52)}
  <path d="M87 184v-67h58v67Z" fill="#6f624d" stroke="#e1c7a0" stroke-width="4"/><path d="M94 116v68m12-68v68m12-68v68m12-68v68" stroke="#967a57" stroke-width="1.8"/>
  <path d="M159 90h57" stroke="#9d7b54" stroke-width="4"/>${repeat(3,i=>`<g transform="translate(${161+i*17} 92)"><path d="M0 0h15v49l-4 4-4-4-4 4-3-4Z" fill="${['#b9838f','#789f9c','#d6ad6c'][i]}" stroke="#866d5b" stroke-width="1.2"/><path d="M2 8h11M2 17h11M2 36h11" stroke="#f0d5ad" stroke-width="2" opacity=".85"/></g>`)}
  <path d="M34 158h41v27H34Z" fill="#ac8356" stroke="#775b3e" stroke-width="2"/><path d="M35 164h39m-39 6h39m-39 6h39" stroke="#d5b687" stroke-width="2"/>${yarn(43,157,'#aa849d')}${yarn(57,154,'#d6b374')}${yarn(70,159,'#84a7a1')}
@@ -129,7 +129,7 @@ function workshop(id,h,portrait){
  const fn={bakery,creamery,textile}[id];
  const x=portrait?29:16,y=portrait?15:55,k=portrait?.82:1;
  const w=h.w,q=h.h;
- return `<g transform="translate(${h.x} ${h.y})" data-art="workshop-${id}">
+ return `<g transform="translate(${h.x} ${h.y})" data-art="workshop-${id}" data-working="false">
  <path d="M8 ${q*.58}Q${w*.18} ${q*.29} ${w*.66} ${q*.45}T${w-9} ${q*.67}L${w-5} ${q*.83}Q${w*.5} ${q*.96} 7 ${q*.83}Z" fill="#aabf85" opacity=".85"/>
  <path d="M${portrait?122:140} ${portrait?157:245}v${portrait?40:94}" stroke="#d9c498" stroke-width="${portrait?34:47}" stroke-linecap="round"/>
  <g transform="translate(${x} ${y}) scale(${k})">${fn()}</g>
