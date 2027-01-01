@@ -138,3 +138,20 @@ body[data-suspended=true] :is(.g05-smoke,.g05-wheel){animation-play-state:paused
 }
 body[data-suspended=true] .g06-route{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.g06-route{animation:none!important;opacity:0!important}}
+
+/* U01: compact recipe hierarchy; preserve modal and touch targets. */
+.recipe-key{font-size:12px;color:#52614d;margin:5px 0 3px}
+.recipe-list .recipe-row{gap:8px;padding:8px 0;grid-template-columns:60px minmax(0,1fr) auto}
+.recipe-row>.item-art{width:60px;height:60px}
+.recipe-details{min-width:0}
+.recipe-ingredients{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 8px;margin:3px 0}
+.recipe-ingredient{display:flex;align-items:center;gap:3px;min-width:0;font-size:12px;line-height:1.2;color:#344631}
+.recipe-ingredient>.item-art{width:19px;height:19px}
+.ingredient-name{overflow-wrap:anywhere}
+.ingredient-quantity{white-space:nowrap;font-variant-numeric:tabular-nums;margin-left:auto}
+.ingredient-quantity b{color:#365e38;font-weight:750}
+.ingredient-stock{color:#68735e;font-size:11px}
+.recipe-ingredient[data-short=true] .ingredient-quantity b{color:#a1432d}
+.recipe-ingredient[data-short=true] .ingredient-name{color:#a1432d}
+@media(max-width:600px){.recipe-list .recipe-row{grid-template-columns:54px minmax(0,1fr);gap:5px 8px}.recipe-row>.item-art{width:54px;height:54px}.recipe-row>.actions{grid-column:2;justify-content:flex-end}.recipe-ingredients{gap:3px 6px}}
+@media(max-width:360px){.recipe-ingredients{grid-template-columns:1fr}}
