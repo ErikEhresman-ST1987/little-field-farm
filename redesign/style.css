@@ -78,3 +78,16 @@ body[data-suspended=true] .orchard-canopy{animation-play-state:paused}
 
 /* Near-renewal status uses the existing map labels and keeps the scene uncluttered. */
 .hotspot[data-renewal="true"] .map-status,.renewal-notice{color:#8a4b19;font-weight:700}
+
+/* G02: local decorative motion; outer SVG placement stays fixed. */
+.scene .g02-puff{transform-box:fill-box;transform-origin:center;animation:g02-smoke 9s linear infinite}
+@keyframes g02-smoke{0%{opacity:0;transform:translate(0,0) scale(.65)}15%{opacity:.52}75%{opacity:.2}100%{opacity:0;transform:translate(24px,-42px) scale(2.5)}}
+.scene .g02-bush,.scene .g02-flower{transform-box:fill-box;transform-origin:bottom center;animation:g02-sway 5.6s ease-in-out infinite alternate}
+.scene .g02-bush{animation-duration:8s}
+@keyframes g02-sway{from{transform:rotate(-1.5deg)}to{transform:rotate(1.5deg)}}
+.scene .g02-awning{transform-box:fill-box;transform-origin:top center;animation:g02-awning 7s ease-in-out infinite}
+@keyframes g02-awning{0%,70%,100%{transform:scaleY(1)}82%{transform:scaleY(.8)}}
+.scene .g02-birds{animation:g02-flight 36s linear infinite;opacity:0}
+@keyframes g02-flight{0%,65%{opacity:0;transform:translate(80px,0)}68%{opacity:.8}94%{opacity:.8}100%{opacity:0;transform:translate(-310px,-12px)}}
+body[data-suspended=true] :is(.g02-puff,.g02-bush,.g02-flower,.g02-awning,.g02-birds){animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.scene :is(.g02-puff,.g02-bush,.g02-flower,.g02-awning,.g02-birds){animation:none!important}}
