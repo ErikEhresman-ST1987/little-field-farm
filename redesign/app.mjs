@@ -110,7 +110,9 @@ function updateMap(){
    const artStage=p.stage==='retired'?'regrowing':p.stage;
    if(el.dataset.art!==artStage){el.querySelector('svg')?.remove();el.insertAdjacentHTML('afterbegin',orchardTreeArt(id,artStage));el.dataset.art=artStage;}}
   if(FACILITIES[id]){
-   const w=workshopStatus(a,time()),p=jobPhase(w.pending[0],time());
+   const now=time(),w=workshopStatus(a,now),p=jobPhase(w.pending[0],now);
+   const art=$('landscape').querySelector(`[data-art="workshop-${id}"]`);
+   if(art){const working=String(a.level>0&&w.pending.length>0);if(art.dataset.working!==working)art.dataset.working=working;}
    label=!a.level?'Unlock':w.ready?'Collect '+w.ready:p.stage==='working'?when(p.left)+' · '+w.pending.length+'/'+a.slots:'Make goods';
    el.dataset.ready=String(w.ready>0);el.dataset.locked=String(!a.level);
   }else if(a){const p=jobPhase(a.job,time());label=!a.level?'Unlock':p.stage==='ready'?'Collect':p.stage==='working'?when(p.left):id in ANIMALS?'Feed':'Make goods';
